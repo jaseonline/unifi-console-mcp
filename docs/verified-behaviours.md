@@ -30,7 +30,7 @@ versions. Where a finding explains a design choice in a tool, it says so.
 
 * Creating on a v2 endpoint returns 201; deleting a single item on some v2 endpoints is still a **POST** to a
   `batch-delete` route with a JSON array of ids (204), not a DELETE. NAT rules are an exception: the UI deletes one
-  with a plain `DELETE nat/{id}` (200, no body). The NAT writes are in the spec from UI captures but are **blocked**.
+  with a plain `DELETE nat/{id}` (200, no body).
 * The console accepts some values that make no sense (for example Dynamic DNS on a `wan2` interface of a one-WAN site,
   or MAC addresses it has never seen in a client group), so the tools validate more strictly than the console.
 * A fixed IP applies when the client renews its lease.
@@ -107,6 +107,55 @@ versions. Where a finding explains a design choice in a tool, it says so.
   either, so after deleting such a policy, or changing such a target, it returns the stored policy and a note instead
   of a rollback call: replaying one without the target would match more traffic.
 
+## Static and policy-based routes
+
+* The UI cannot create either kind of route switched off, but the console accepts `enabled: false` on create, so both
+  tools create routes switched off. Verified live on Network 11.1.61 (December 2026): a blackhole static route
+  (`POST rest/routing`, 200) and a domain-matching policy-based route (`POST trafficroutes`, 201) both read back
+  switched off. The console added only `managed_by` and `external_id` to the static route, and stored the policy-based
+  route exactly as sent. Deleting each (`DELETE rest/routing/{id}`, `DELETE trafficroutes/{id}`, 200) removed it.
+* Enabled routes on real traffic, interface and next-hop static routes, and the kill switch are **not verified**.
+
+## Port profiles
+
+* `forward` is worked out by the console from `tagged_vlan_mgmt`, never taken from the request. Verified live on
+  Network 11.1.61 (December 2026) with an unused profile: tagging only some networks stored `customize` and tagging none
+  stored `native`, with no `forward` sent. With all networks tagged (`auto`), a create that sent the matching
+  `forward: all` was stored as `customize`, and a later save without `forward` kept `customize`. Only the UI's create,
+  which leaves `forward` out, has been seen to store `all`. With no exclusions `customize` still tags every network, so
+  the port profile tool never sends `forward` and accepts either value for `auto`.
+* The console does not store an empty `excluded_networkconf_ids`, `multicast_router_networkconf_ids` or
+  `voice_networkconf_id`; it drops the field instead.
+* Create, rename, tagging changes and delete were run live through `unifi_console_port_profile`. Editing a profile that
+  ports use, and PoE, speed and storm-control changes, are **not verified** live.
+
+## NAT rules
+
+Captured from the UI on Network 11.0 and 11.1 (November and December 2026) and checked live on 11.1.61.
+
+* A new rule needs a `rule_index` that no other rule has: a create with a duplicate is refused with
+  `400 api.err.NatRuleInvalidParameters` "duplicate rule_index". The UI sends the next free index.
+* A filter address of `192.0.2.1/32` was refused with "Invalid IP Address, Subnet or Range"; a single host goes
+  without a prefix length. A subnet (`192.0.2.0/24`) is accepted.
+* Run live through `unifi_console_nat_rule`: a masquerade rule created switched off (201), its filter changed to a
+  subnet, switched on and off (200 each) and deleted (200); and a DNAT rule on a LAN with a `NETWORK_CONF`
+  destination filter, created switched off (201) and deleted (200). Every step read back as sent.
+* DNAT rules use `in_interface` (the network traffic arrives on) and carry no `out_interface`. The `NETWORK_CONF`
+  filter matches a network's subnet by `network_conf_id`, and can be inverted.
+
+## Port automations
+
+Captured from the UI on Network 11.1.61 (December 2026). `unifi_console_port_automation` created one paused and
+deleted it live (201, then 204), both read back.
+
+* The resource is `v2 port-automations`, keyed by `id` (not `_id`). Create answers 201, a whole-object update 200 and
+  delete 204. The console adds `index`, the first-match order; the UI never sends it.
+* With the scope moved off a single switch the UI leaves out `port_range`, and the console stores `null`.
+* Deleting a port profile that an automation uses is refused with `400 api.err.ObjectReferredBy` and
+  `meta.type: PortAutomation`.
+* The Device Identification Delay is `port_automation_identification_wait_minutes` in the `global_switch` setting
+  group. It is absent until first saved, so its default is not known.
+
 ## Clients
 
 * The console accepts a partial fixed-IP update without the network id, and accepts `name` without `display_name`.
@@ -115,6 +164,8 @@ versions. Where a finding explains a design choice in a tool, it says so.
 ## Still unverified
 
 Enabled QoS or traffic objects on real traffic; overlapping enabled QoS rules; firewall policies on real zone pairs;
-switch storm-control units; WAN identity changes; data retention writes on consoles not in manual mode.
-Site Manager (`api.ui.com`) operations are built from the official v1.0.0 spec and tested against a fake, not yet
-against the live service.
+switch storm-control units; WAN identity changes; data retention writes on consoles not in manual mode; SNAT and
+IPv6 NAT rules through the tool; a DNAT rule switched on or with a translated port; port automation updates and an
+automation that is switched on.
+Site Manager (`api.ui.com`) reads answered 200 on 2026-12-08 but listed no hosts, sites or SD-WAN configs for the
+configured key, so item shapes are still from the official v1.0.0 spec and a fake.

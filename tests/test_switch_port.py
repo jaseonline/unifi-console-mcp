@@ -16,12 +16,14 @@ from test_writes import Wrapped
 from unifi_console_mcp.server import create_server
 
 API = "/proxy/network/api/s/default"
-DEVICES, BASIC, NETS, STA = (
+DEVICES, BASIC, NETS, STA, PROFILES = (
     f"{API}/stat/device",
     f"{API}/stat/device-basic",
     f"{API}/rest/networkconf",
     f"{API}/stat/sta",
+    f"{API}/rest/portconf",
 )
+PROFILE_ID = "pc-1"
 TOOL = "unifi_console_switch_port"
 NOTE = "plan claude/unifi-console-switch-port-plan-2026-10-18.md, approved in chat"
 N_PRIV, N_IOT, N_SON = "n-priv", "n-iot", "n-son"
@@ -53,7 +55,7 @@ def overrides():
             name="Sonos Playbar",
             native_networkconf_id=N_SON,
             stormctrl_bcast_enabled=True,
-            stormctrl_bcast_rate="300",
+            stormctrl_bcast_rate=300,
             stormctrl_type="rate",
         ),
         entry(3, name="AP", link_debounce_auto=True),
@@ -180,6 +182,8 @@ class FakeSwitchNet:
                         ]
                     ),
                 )
+            if path == PROFILES:
+                return httpx.Response(200, json=wrap([{"_id": PROFILE_ID, "name": "Cameras", "forward": "native"}]))
             if path == STA:
                 return httpx.Response(
                     200,
@@ -540,6 +544,89 @@ async def test_no_change_sends_nothing(make_session):
     async with make_session(net) as c:
         out = await call(c, {"target": "Switch A", "port": 5, "name": "spare"})
         assert out["note"].startswith("Already")
+    assert net.writes() == []
+
+
+# ------------------------------------------------------------------------------------------------ port profiles, storm level
+def on_profile(net, idx=5):
+    """Port idx takes its settings from a port profile: the short entry the UI saves (captured 2026-12-02)."""
+    arr = [e for e in net.sw()["port_overrides"] if e["port_idx"] != idx]
+    arr.append(
+        {"port_idx": idx, "name": "Camera", "poe_mode": "auto", "setting_preference": "auto", "portconf_id": PROFILE_ID}
+    )
+    net.sw()["port_overrides"] = arr
+
+
+async def test_a_port_on_a_profile_takes_only_name_and_poe_mode(make_session):
+    net = FakeSwitchNet()
+    on_profile(net)
+    before = net.ov()
+    async with make_session(net) as c:
+        pre, out = await apply(c, {"target": "Switch A", "port": 5, "name": "Camera 2", "poe_mode": "off"})
+        assert any("port profile 'Cameras'" in w for w in pre["warnings"])
+        assert out["verified"]
+        e = ent(net.ov(), 5)
+        assert e == {**ent(before, 5), "name": "Camera 2", "poe_mode": "off"}
+        untouched(before, net.ov(), 5)
+        n = len(net.writes())
+        for args in (
+            {"isolation": True},
+            {"native_network": "LAN_IoT"},
+            {"storm_control": {"broadcast": {"enabled": True}}},
+            {"name": "x", "bpdu_guard": True},
+        ):
+            res = await raw(c, {"target": "Switch A", "port": 5, **args})
+            assert "uses the port profile 'Cameras'" in res and "Only name and poe_mode" in res, res
+        assert "uses the port profile 'Cameras'" in await raw(c, {"target": "Switch A", "port": 5, "reset": True})
+    assert len(net.writes()) == n
+
+
+async def test_other_ports_on_a_profile_are_sent_back_unchanged(make_session):
+    net = FakeSwitchNet()
+    on_profile(net, 7)
+    before = net.ov()
+    async with make_session(net) as c:
+        _, out = await apply(c, {"target": "Switch A", "port": 5, "isolation": True})
+    assert out["verified"]
+    sent = net.writes()[0][2]["port_overrides"]
+    assert ent(sent, 7) == ent(before, 7) and ent(sent, 7)["portconf_id"] == PROFILE_ID
+    untouched(before, sent, 5)
+
+
+async def test_storm_rate_is_refused_on_a_port_set_by_level(make_session):
+    net = FakeSwitchNet()
+    ent(net.sw()["port_overrides"], 5).update(
+        {"stormctrl_type": "level", "stormctrl_bcast_enabled": True, "stormctrl_bcast_level": 99}
+    )
+    async with make_session(net) as c:
+        res = await raw(c, {"target": "Switch A", "port": 5, "storm_control": {"broadcast": {"rate": 500}}})
+        assert "by level" in res and net.writes() == []
+        pre, out = await apply(c, {"target": "Switch A", "port": 5, "storm_control": {"broadcast": {"enabled": False}}})
+    assert not any("rate units" in w for w in pre["warnings"])
+    e = ent(net.ov(), 5)
+    assert out["verified"] and e["stormctrl_type"] == "level" and e["stormctrl_bcast_level"] == 99
+    assert e["stormctrl_bcast_enabled"] is False and "stormctrl_bcast_rate" not in e
+
+
+@pytest.mark.parametrize(
+    ("op", "path_params", "body"),
+    [
+        ("createPortProfile", {}, {"name": "x"}),
+        ("deletePortProfile", {"id": PROFILE_ID}, None),
+        ("resetPortAutoEdge", {"mac": SW_MAC}, [{"port_idx": 5}]),
+    ],
+)
+async def test_generic_tool_refuses_the_port_profile_writes(make_session, op, path_params, body):
+    net = FakeSwitchNet()
+    async with make_session(net) as c:
+        args = {"operation_id": op, "confirm": True, "path_params": path_params}
+        if body is not None:
+            args["body"] = body
+        res = await c.call_tool("unifi_console_call_operation", args)
+    text = res.content[0].text
+    assert f"{op} " in text and "changes configuration" in text
+    if op != "resetPortAutoEdge":
+        assert "unifi_console_port_profile" in text
     assert net.writes() == []
 
 

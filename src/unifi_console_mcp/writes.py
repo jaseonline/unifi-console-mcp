@@ -125,6 +125,8 @@ class EntitySpec:
     ) = None
     # (operationId, label) pairs for lists whose objects may reference this one by id; checked on update and delete.
     reference_ops: tuple[tuple[str, str], ...] = ()
+    # operationIds in reference_ops that a console without the feature answers with 404: read as "none on this console".
+    optional_references: frozenset[str] = frozenset()
     # Alternative ways to address an existing object besides id and name (for example "mac"); compared case-insensitively.
     match_fields: tuple[str, ...] = ()
     # (key, operationId) pairs of read-only lists the validator needs (networks, active clients...). A failed read blocks the write.
@@ -450,6 +452,8 @@ class WriteEngine:
             op = self.api.registry.get(op_id)
             path = op.build_path({}, self.api.settings.site)
             resp = await self.api.client.request("GET", path, needs_session=op.needs_session)
+            if resp.status_code == 404 and op_id in spec.optional_references:
+                continue
             if resp.status_code >= 400:
                 raise UniFiError(
                     f"Could not check what uses this {spec.label} (reading {label}s failed: {op_id}, HTTP {resp.status_code}). "

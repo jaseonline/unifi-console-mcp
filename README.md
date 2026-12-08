@@ -1,5 +1,7 @@
+<!-- markdownlint-disable MD033 MD041 -- centred banner image above the text, kept as HTML for its size and alignment -->
 <!-- recheck-disable-next-line first-line-h1 -->
 <p align="center"><img src=".github/unifi-console-mcp.svg" alt="unifi-console-mcp" width="640" height="320" /></p>
+<!-- markdownlint-restore -->
 
 An [MCP](https://modelcontextprotocol.io) server for the **undocumented** UniFi OS and Network console APIs, with
 typed, gated write tools. Most UniFi MCP servers use the supported Integration API or a fixed set of legacy calls.
@@ -9,9 +11,9 @@ cover.
 
 > **Read this first.** The APIs this server uses are not documented or supported by Ubiquiti and can change with any
 > update. The write tools were proven live against **one console (Cloud Key Gen2 Plus) running Network 11.0.81**.
-> Anything else is untested. Writes are **off by default**. If you turn them on, an AI client can change your network,
-> including DNS, firewall rules and the WAN. Start with read-only, use a dedicated account, keep a backup, and read
-> every preview before confirming. Provided as-is, without warranty (see [Licence](#licence)).
+> Anything else is untested. Writes are **on by default** (set `UNIFI_CONSOLE_READ_ONLY=true` to turn them off), so
+> an AI client can change your network, including DNS, firewall rules and the WAN. Start with read-only, use a
+> dedicated account, keep a backup, and read every preview before confirming. Provided as-is, without warranty (see [Licence](#licence)).
 
 ## What it does
 
@@ -120,7 +122,7 @@ environment variables only; they are never accepted as tool arguments and never 
 
 * [API reference](https://jaseonline.github.io/unifi-console-mcp/api/): every operation in the bundled spec, rendered
   with Redoc
-* [Getting started](docs/getting-started.md): account, permissions, certificate pinning, enabling writes
+* [Getting started](docs/getting-started.md): account, permissions, certificate pinning, read-only mode and switching entities off
 * [Write safety](docs/write-safety.md): the preview, confirm, verify, rollback flow and its guards
 * [Write tools](docs/write-tools.md): what each typed tool edits and what it leaves alone
 * [Verified behaviours](docs/verified-behaviours.md): console quirks found by live testing

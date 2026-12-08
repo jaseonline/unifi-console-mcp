@@ -31,6 +31,8 @@ packages = ["src/unifi_console_mcp"]
 dev = [
     "pytest>=9.0",
     "pytest-asyncio>=1.0",
+    # tests/conftest.py checks request bodies against openapi.yaml (referencing ships with jsonschema 4.18+)
+    "jsonschema>=4.18",
 ]
 
 [tool.pytest.ini_options]

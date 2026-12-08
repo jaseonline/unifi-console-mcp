@@ -26,10 +26,10 @@ info:
     - Examples are placeholders: documentation-range MACs (`00:00:5e:00:53:xx`), RFC 5737 public IPs, invented UUIDs. The console's management address `192.168.1.2` is the common Cloud Key default and is published deliberately.
 
     ## Scope
-    Not applicable to this network and not part of the official APIs: IPsec/site VPN creation via the controller API, static routes, LTE backup, dynamic DNS, DPI and SSL inspection settings (both off), reboot/power-off, Postman scaffolding (`/users`, `/health`, `/rate_limit`, `/info`, `/auth/*`), UI locale asset files, Wi-Fi 6E and UNMS items, and all captured secrets. Legacy firewall rules are listed (read-only, deprecated) for completeness; the site uses the zone-based firewall.
+    Not applicable to this network and not part of the official APIs: IPsec/site VPN creation via the controller API, LTE backup, DPI and SSL inspection settings (both off), reboot/power-off, Postman scaffolding (`/users`, `/health`, `/rate_limit`, `/info`, `/auth/*`), UI locale asset files, Wi-Fi 6E and UNMS items, and all captured secrets. Legacy firewall rules are listed (read-only, deprecated) for completeness; the site uses the zone-based firewall.
 
     ## Caveats
-    - Integration API paths, parameters, enums and required fields are checked against the console's own built-in reference (UniFi Network API 11.0.81, `/unifi-api/network` or `/proxy/network/api-docs/integration.json`) and its OpenAPI document (`getIntegrationOpenApi`). Nested types (Wi-Fi security, firewall traffic filters and schedules, ACL filters, IPv4/IPv6 network configuration and so on) are generated from that document.
+    - Integration API paths, parameters, enums and required fields are checked against the console's own built-in reference (UniFi Network API 11.1.61, re-checked 2026-12-05; first checked on 11.0.81, `/unifi-api/network` or `/proxy/network/api-docs/integration.json`) and its OpenAPI document (`getIntegrationOpenApi`). Nested types (Wi-Fi security, firewall traffic filters and schedules, ACL filters, IPv4/IPv6 network configuration and so on) are generated from that document.
     - Controller-API schemas are deliberately partial (fields of interest only).
   contact:
     url: https://github.com/jaseonline/unifi-console-mcp
@@ -245,6 +245,23 @@ paths:
       responses:
         '200': {description: 'Logged out; the `TOKEN` cookie is cleared'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /api/auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Refresh the session
+      description: |
+        The UI sends this from time to time while a page is open (UI captures on 11.1.61). With the session cookie and
+        `X-CSRF-Token` it answers 204 with no body; without the CSRF token, 403. The captures are sanitised, so whether
+        the reply sets a new `TOKEN` cookie is not known. Not exposed as a tool: the client logs in again when a
+        session ends (see `unifi_console_session_status`).
+      tags: [Auth]
+      x-unifi-api: unifi_os
+      security: [{ControllerSession: [], CsrfToken: []}]
+      responses:
+        '204': {description: Refreshed (no body)}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '403': {description: 'Forbidden: sent without the CSRF token'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
   # ================================================================== INTEGRATION API (local, official)
@@ -1731,6 +1748,144 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '500': {$ref: '#/components/responses/ServerError'}
 
+  # ------------------------------------------------------------------ Hotspot guests (Network 11.1.61)
+  /proxy/network/integration/v1/sites/{siteId}/hotspot/guests:
+    parameters: [{$ref: '#/components/parameters/SiteId'}]
+    get:
+      operationId: listHotspotGuests
+      summary: List hotspot guests
+      description: |
+        Guests whose Hotspot access is active, earliest sign-in first; one entry per guest authorisation. At most
+        10,000 matching guests are returned (those whose access ends soonest are left out), so narrow with the
+        `authorization.*` filters. `personalWifiPassword` is redacted as a whole by this server. Added in Network
+        11.1.61; not yet called on this site.
+
+        | Property | Type | Functions |
+        |---|---|---|
+        | `id` | UUID | `eq` `ne` `in` `notIn` |
+        | `macAddress` | STRING | `eq` `ne` `in` `notIn` (lower case with colons) |
+        | `authorization.authorizedAt` | TIMESTAMP | `eq` `ne` `gt` `ge` `lt` `le` |
+        | `authorization.expiresAt` | TIMESTAMP | `eq` `ne` `gt` `ge` `lt` `le` |
+        | `authorization.voucherId` | UUID | `isNull` `isNotNull` `eq` `ne` `in` `notIn` |
+        | `guestDetails.roomNumber` | STRING | `isNull` `isNotNull` `eq` `ne` `in` `notIn` |
+      tags: [Hotspot]
+      x-unifi-api: integration
+      parameters:
+        - {$ref: '#/components/parameters/Offset'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Filter'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HotspotGuestPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/ServerError'}
+    delete:
+      operationId: unauthorizeHotspotGuests
+      summary: End hotspot access for guests matching a filter
+      description: |
+        Ends network access for every guest device matching the mandatory `filter`, for example a room
+        (`guestDetails.roomNumber.eq('101')`) or a voucher (`authorization.voucherId.eq(<id>)`). Each call ends up to
+        500 devices; repeat until `unauthorizedGuestDeviceCount` is 0. End a voucher's guests before deleting the
+        voucher, or they no longer match. Blocked: not callable through the generic tool, and no typed tool.
+
+        | Property | Type | Functions |
+        |---|---|---|
+        | `id` | UUID | `eq` `ne` `in` `notIn` |
+        | `macAddress` | STRING | `eq` `ne` `in` `notIn` (lower case with colons) |
+        | `authorization.authorizedAt` | TIMESTAMP | `eq` `ne` `gt` `ge` `lt` `le` |
+        | `authorization.expiresAt` | TIMESTAMP | `eq` `ne` `gt` `ge` `lt` `le` |
+        | `authorization.voucherId` | UUID | `isNull` `isNotNull` `eq` `ne` `in` `notIn` |
+        | `guestDetails.roomNumber` | STRING | `isNull` `isNotNull` `eq` `ne` `in` `notIn` |
+      x-destructive: true
+      tags: [Hotspot]
+      x-unifi-api: integration
+      parameters:
+        - {name: filter, in: query, required: true, description: 'Filter expression selecting the guests (see the `Filter` parameter for syntax)', schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HotspotGuestUnauthorizationResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/ServerError'}
+  /proxy/network/integration/v1/sites/{siteId}/hotspot/guests/{guestId}:
+    parameters:
+      - {$ref: '#/components/parameters/SiteId'}
+      - {name: guestId, in: path, required: true, description: 'Hotspot guest `id` (the guest authorisation)', schema: {type: string, format: uuid}}
+    get:
+      operationId: getHotspotGuest
+      summary: Get a hotspot guest
+      description: 'One guest whose Hotspot access is active. `personalWifiPassword` is redacted as a whole by this server. Added in Network 11.1.61; not yet called on this site.'
+      tags: [Hotspot]
+      x-unifi-api: integration
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HotspotGuest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/ServerError'}
+    delete:
+      operationId: unauthorizeHotspotGuest
+      summary: End one guest's hotspot access
+      description: 'Ends every active authorisation of the guest''s device, also when it is offline, and disconnects it. The guest stays in the Hotspot guest history. Blocked: not callable through the generic tool, and no typed tool.'
+      x-destructive: true
+      tags: [Hotspot]
+      x-unifi-api: integration
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HotspotGuestUnauthorizationResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/ServerError'}
+  /proxy/network/integration/v1/sites/{siteId}/hotspot/guests/{guestId}/personal-wifi-password:
+    parameters:
+      - {$ref: '#/components/parameters/SiteId'}
+      - {name: guestId, in: path, required: true, description: 'Hotspot guest `id` (the guest authorisation)', schema: {type: string, format: uuid}}
+    post:
+      operationId: issuePersonalWifiPassword
+      summary: Issue a guest a new personal Wi-Fi password
+      description: |
+        Generates a new personal Wi-Fi password for the guest; within seconds it replaces the current one on the access
+        points, so the old password stops working. Sent to the guest data webhook as `personal_wifi_password.created`
+        when that event is on. 409 when no password can be issued (feature off, its Wi-Fi unusable, or the site's limit
+        reached). Blocked: not callable through the generic tool, and no typed tool.
+      x-destructive: true
+      tags: [Hotspot]
+      x-unifi-api: integration
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HotspotGuestPersonalWifiPassword'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: 'No personal Wi-Fi password can be issued now'}
+        '500': {$ref: '#/components/responses/ServerError'}
+    delete:
+      operationId: revokePersonalWifiPassword
+      summary: Revoke a guest's personal Wi-Fi password
+      description: 'Removes the guest''s personal Wi-Fi password from the access points within seconds. The guest keeps Hotspot access and can get a new password on the portal while it lasts; end the guest''s access to stop that. Blocked: not callable through the generic tool, and no typed tool.'
+      x-destructive: true
+      tags: [Hotspot]
+      x-unifi-api: integration
+      responses:
+        '200': {description: 'Revoked'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/ServerError'}
+
   # ------------------------------------------------------------------ Supporting resources (read-only)
   /proxy/network/integration/v1/sites/{siteId}/wans:
     parameters: [{$ref: '#/components/parameters/SiteId'}]
@@ -1972,7 +2127,14 @@ paths:
       x-unifi-api: controller
       security: [{ControllerSession: []}]
       responses:
-        '200': {$ref: '#/components/responses/LegacyOk'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/SiteWarnings'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/stat/event:
@@ -2048,8 +2210,14 @@ paths:
     parameters: [{$ref: '#/components/parameters/Site'}]
     post:
       operationId: systemCommand
-      summary: Create a Network application backup
-      description: Network application settings only (plus statistics if `days` is set). Take one before any structural change. Returns the backup file URL in `data[0].url`. For a whole-console backup use `createConsoleBackup`.
+      summary: Create a Network application backup, or set a system parameter
+      description: |
+        `{cmd: backup}` backs up the Network application settings only (plus statistics if `days` is set). Take one before any
+        structural change. Returns the backup file URL in `data[0].url`. For a whole-console backup use `createConsoleBackup`.
+
+        `{cmd: set-param, key, value}` sets one system parameter (captured 2026-10-18 for the logging levels: `key`
+        `debug.device`, `debug.mgmt`, `debug.sdn` or `debug.system` with `value` `warn` or `debug`, and
+        `debug.setting_preference` with `auto` or `manual`); the reply is an empty list. Use `unifi_console_logging_levels`.
       tags: [Backup]
       x-unifi-api: controller
       security: [{ControllerSession: [], CsrfToken: []}]
@@ -2061,8 +2229,10 @@ paths:
               type: object
               required: [cmd]
               properties:
-                cmd: {type: string, enum: [backup]}
-                days: {type: integer, minimum: -1, description: 'Days of statistics to include. `0` = settings only, `-1` = all history.'}
+                cmd: {type: string, enum: [backup, set-param]}
+                days: {type: integer, minimum: -1, description: '`backup` only. Days of statistics to include. `0` = settings only, `-1` = all history.'}
+                key: {type: string, description: '`set-param` only', examples: [debug.device, debug.setting_preference]}
+                value: {type: string, description: '`set-param` only', examples: [warn, debug, auto]}
             example: {cmd: backup, days: 0}
       responses:
         '200': {$ref: '#/components/responses/LegacyOk'}
@@ -2079,7 +2249,14 @@ paths:
       x-unifi-api: controller
       security: [{ControllerSession: []}]
       responses:
-        '200': {$ref: '#/components/responses/LegacyOk'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/CurrentChannels'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/stat/device:
@@ -2395,6 +2572,8 @@ paths:
         counts and PoE draw per bucket. Each bucket holds totals for its `duration` (fractional because values are
         normalised to the bucket); the last bucket is partial. `systemBySiteByDevice` with
         `projection=values(avgCpuUtilizationPct, avgMemoryUtilizationPct)` returns CPU and memory for any device.
+        `wanBySiteByDevice` with `projection=nested(byNetworkGroup)` (gateway only, filter without `unitId`) returns
+        per-WAN traffic, latency, availability and ISP per bucket.
 
         Use it to find a flapping, erroring or saturated port, or a PoE device near its budget, and to see when it
         started. `filter` uses the same syntax as the Integration API.
@@ -2405,8 +2584,8 @@ paths:
         - name: schema
           in: query
           required: true
-          description: Series to return. Captured so far are `portBySiteByDevice` (switch ports) and `systemBySiteByDevice` (CPU, memory).
-          schema: {type: string, examples: [portBySiteByDevice, systemBySiteByDevice]}
+          description: Series to return. Captured so far are `portBySiteByDevice` (switch ports), `systemBySiteByDevice` (CPU, memory) and `wanBySiteByDevice` (gateway WANs).
+          schema: {type: string, examples: [portBySiteByDevice, systemBySiteByDevice, wanBySiteByDevice]}
         - name: period
           in: query
           required: true
@@ -2433,7 +2612,7 @@ paths:
         - name: projection
           in: query
           description: '`nested(byPort)` groups values per port inside each bucket; `values(a, b)` picks fields.'
-          schema: {type: string, examples: ['nested(byPort)', 'values(avgCpuUtilizationPct, avgMemoryUtilizationPct)']}
+          schema: {type: string, examples: ['nested(byPort)', 'nested(byNetworkGroup)', 'values(avgCpuUtilizationPct, avgMemoryUtilizationPct)']}
         - name: noGaps
           in: query
           description: Fill missing buckets so the series is continuous.
@@ -2579,6 +2758,12 @@ paths:
           under Scheduled Operations, Connectivity Safeguards, Self-Healing & Recovery and Performance Integrity (captured
           2026-10-19, Network 11.0.81). The page has one Apply button but sends one call per group that changed; each group can
           be sent on its own. See the `Setting*` schemas for which field each UI control sets.
+
+        - `dpi`: `enabled` and `fingerprintingEnabled` (CyberSecure > Traffic Identification, device identification),
+          captured 2026-12-08.
+        - `ntp`: `ntp_server_1` to `ntp_server_4` and `setting_preference`, sent with a gateway settings save.
+        - `super_mgmt`: the UI's save of this group (data retention, auto-backup) was refused with HTTP 400
+          `api.err.Invalid` in the 2026-12-08 capture; which field the console objected to is not known.
 
         The UI sends `usg` and `global_nat` automatically after any gateway *Settings* save, even a rename.
         `usg` and `global_nat` change how the gateway forwards traffic: treat as firewall changes (written plan first).
@@ -2737,6 +2922,26 @@ paths:
                   switch_exclusions: ['00:00:5e:00:53:21', '00:00:5e:00:53:22', '00:00:5e:00:53:23']
                   acl_device_isolation: []
                   acl_l3_isolation: []
+              globalSwitchIdentificationDelay:
+                summary: Port automation Device Identification Delay set to 1 minute (as the UI sent it)
+                value:
+                  key: global_switch
+                  port_automation_identification_wait_minutes: 1
+                  _id: 5c9a3e71-2d6b-4f18-b4e7-0a8c1f5d9b26
+                  site_id: 2d8b4e17-9c3a-4f62-b0e5-7a1c9d3f6e28
+                  dhcp_snoop: false
+                  dot1x_fallback_networkconf_id: 7f4b1d93-6e2a-4c85-9b30-d1e8a5c2f647
+                  dot1x_portctrl_enabled: false
+                  flowctrl_enabled: true
+                  jumboframe_enabled: false
+                  radiusprofile_id: ''
+                  stp_version: rstp
+                  link_debounce: 300
+                  switch_exclusions: ['00:00:5e:00:53:21', '00:00:5e:00:53:22', '00:00:5e:00:53:23']
+                  acl_device_isolation: []
+                  acl_l3_isolation: []
+                  forward_unknown_mcast_router_ports: false
+                  flood_known_protocols: false
               lcm:
                 summary: Device display settings
                 value: {key: lcm, enabled: true, brightness: 100, touch_event: true, idle_timeout: 300, sync: true}
@@ -2747,7 +2952,27 @@ paths:
                 summary: Automatic NAT
                 value: {key: global_nat, mode: auto, excluded_network_ids: []}
       responses:
-        '200': {$ref: '#/components/responses/LegacyList'}
+        '200':
+          description: |
+            The stored group, whole, as the only item of `data` (captured for `global_switch` on 11.1.61). It can hold
+            fields the request left out, such as `poe_staging_delay_msec`. Check `meta.rc`: errors can arrive with HTTP 200.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 1
+                        items:
+                          anyOf:
+                            - {$ref: '#/components/schemas/SettingRadioAi'}
+                            - {$ref: '#/components/schemas/SettingTestAndCommit'}
+                            - {$ref: '#/components/schemas/SettingDeviceSupervision'}
+                            - {$ref: '#/components/schemas/SettingGlobalSwitch'}
+                            - {type: object, required: [key], additionalProperties: true, properties: {key: {type: string}}}
         '400': {$ref: '#/components/responses/LegacyBadRequest'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -2779,7 +3004,7 @@ paths:
               additionalProperties: false
               properties:
                 key: {type: string, enum: [doh]}
-                state: {type: string, enum: [off, manual, custom]}
+                state: {type: string, enum: ['off', manual, custom]}
                 server_names: {type: array, items: {type: string}}
                 custom_servers:
                   type: array
@@ -2830,8 +3055,9 @@ paths:
       operationId: getDeviceSupportFileStatus
       summary: Device support file status
       description: |
-        For one adopted device (switch, AP, gateway), not the console. Seen: `READY_TO_GENERATE`, `GENERATING`.
-        The ready and download steps have not been captured yet.
+        For one adopted device (switch, AP, gateway), not the console. Seen: `READY_TO_GENERATE`, `GENERATING`. Two
+        gateway captures (2026-12-08) still read `READY_TO_GENERATE` after `generateDeviceSupportFile` and hold no
+        download request, so the ready and download steps remain uncaptured.
       tags: [Support files]
       x-unifi-api: controller
       security: [{ControllerSession: []}]
@@ -2845,7 +3071,8 @@ paths:
                 properties:
                   mac: {$ref: '#/components/schemas/MacAddress'}
                   status: {type: string, examples: [READY_TO_GENERATE, GENERATING]}
-              example: {mac: '00:00:5e:00:53:04', status: READY_TO_GENERATE}
+                  other_generation_in_progress: {type: boolean, description: 'Another support file is being built'}
+              example: {mac: '00:00:5e:00:53:04', other_generation_in_progress: false, status: READY_TO_GENERATE}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/support/{mac}/generation:
@@ -2949,8 +3176,13 @@ paths:
     parameters: [{$ref: '#/components/parameters/Site'}]
     get:
       operationId: getPortHistoryTimeline
-      summary: Port change timeline for a time window
-      description: An empty list when nothing changed (the only response captured so far). `getPortHistoryTimestamps` gives the times that have entries.
+      summary: Port events across the site for a time window
+      description: |
+        Port events on every switch in the window: clients connecting and disconnecting, and port anomalies starting
+        and ending (for example `NETWORK_LOOP_DETECTED_BY_STP`). Each event names the switch (`source_mac`,
+        `source_name`) and port; client events also carry the client's `mac` and `name`. An empty list when nothing
+        happened. `getPortHistoryTimestamps` gives the times that have entries; `getDevicePortHistoryTimeline` is the
+        per-switch view.
       tags: [Ports & PoE]
       x-unifi-api: controller
       security: [{ControllerSession: []}]
@@ -2962,7 +3194,67 @@ paths:
           description: OK
           content:
             application/json:
-              schema: {type: array, items: {type: object, additionalProperties: true}}
+              schema: {type: array, items: {$ref: '#/components/schemas/PortHistoryEvent'}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/ports/history/{mac}/timeline:
+    parameters:
+      - {$ref: '#/components/parameters/Site'}
+      - name: mac
+        in: path
+        required: true
+        description: Switch MAC address
+        schema: {$ref: '#/components/schemas/MacAddress'}
+    get:
+      operationId: getDevicePortHistoryTimeline
+      summary: Port and device events for one switch
+      description: |
+        Events for the switch in the path: clients connecting and disconnecting on its ports, port configuration
+        changes (`CONFIG_MODIFIED`), and the switch itself going offline or being updated (`DEVICE_OFFLINE`,
+        `DEVICE_UPDATED`, with `end_timestamp` when the state ended). Device events have no `port_idx`.
+
+        The UI sends only `deviceMac` (the same MAC as the path) and no time window. `start` and `end` (epoch ms) are
+        honoured when given (live, 11.1.61, 2026-12-08: four events with no window, one inside a 100-second window).
+        `getDevicePortHistoryTimestamps` gives the times that have entries.
+      tags: [Ports & PoE]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      parameters:
+        - {name: deviceMac, in: query, required: true, description: 'Switch MAC, the same as the path', schema: {$ref: '#/components/schemas/MacAddress'}}
+        - {name: start, in: query, required: false, description: 'Window start, Unix epoch milliseconds (optional).', schema: {type: integer}}
+        - {name: end, in: query, required: false, description: 'Window end, Unix epoch milliseconds (optional).', schema: {type: integer}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/PortHistoryEvent'}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/ports/history/{mac}/timestamps:
+    parameters:
+      - {$ref: '#/components/parameters/Site'}
+      - name: mac
+        in: path
+        required: true
+        description: Switch MAC address
+        schema: {$ref: '#/components/schemas/MacAddress'}
+    get:
+      operationId: getDevicePortHistoryTimestamps
+      summary: Times (epoch ms) with port history for one switch
+      description: 'Epoch-millisecond timestamps in the window that have port history for the switch in the path.'
+      tags: [Ports & PoE]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      parameters:
+        - {$ref: '#/components/parameters/TimeStartMs'}
+        - {$ref: '#/components/parameters/TimeEndMs'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {type: integer}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/ports/history/timestamps:
@@ -3507,7 +3799,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/LegacyNetworkConf'}
       responses:
         '200': {$ref: '#/components/responses/LegacyList'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
@@ -3530,7 +3822,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/LegacyNetworkConf'}
       responses:
         '200': {$ref: '#/components/responses/LegacyList'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
@@ -3563,7 +3855,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {type: object, required: [id, data], properties: {id: {type: array, items: {type: string}, description: 'Network ids'}, data: {type: object, description: 'Fields to set on every listed network. Only `enabled` was captured.', properties: {enabled: {type: boolean}}}}}
       responses:
         '200': {$ref: '#/components/responses/LegacyList'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
@@ -3656,7 +3948,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/FirewallGroup'}
+            schema: {type: object, description: 'Partial update: the console merges the fields sent (verified 11.0.81). `group_members` is replaced whole.', properties: {name: {type: string}, description: {type: string}, group_type: {type: string, enum: [address-group, ipv6-address-group, port-group, domain-group]}, group_members: {type: array, items: {type: string}}}}
             examples:
               ports: {summary: 'Port group', value: {name: Sonos ports, group_type: port-group, group_members: ['1400', '3400-3405']}}
       responses:
@@ -3723,7 +4015,7 @@ paths:
           description: OK
           content:
             application/json:
-              schema: {type: array, items: {type: object, additionalProperties: true}}
+              schema: {type: array, items: {$ref: '#/components/schemas/ZoneMatrixRow'}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -3737,7 +4029,56 @@ paths:
       x-unifi-api: unifi_os
       security: [{ControllerSession: []}]
       responses:
-        '200': {description: 'OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SyslogSettings'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /api/system:
+    patch:
+      operationId: updateConsoleSystem
+      summary: Update console system settings (partial)
+      description: |
+        UI capture (2026-12-08, `site-settings.har`, Control Plane > Console): partial bodies with one group each:
+        `ledSettings.enabled`, `sendDiagnostics` (`none` seen), and `clientNetwork`, the console's own address (`mode`
+        `dhcp` or `static`, `address`, `netmask`, `gateway`, `dns`, DHCP fallback). HTTP 200 with the whole system
+        object (name, time zone, location, owner, storage and more). A wrong `clientNetwork` can take the console off
+        the network. Blocked: not callable through the generic tool.
+      x-destructive: true
+      tags: [Console]
+      x-unifi-api: unifi_os
+      security: [{ControllerSession: [], CsrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              properties:
+                ledSettings: {type: object, properties: {enabled: {type: boolean}}}
+                sendDiagnostics: {type: string, examples: [none]}
+                clientNetwork:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: true
+                    properties:
+                      mode: {type: string, enum: [dhcp, static]}
+                      name: {type: string, examples: [eth0]}
+                      type: {type: string, examples: [eth]}
+                      address: {type: string}
+                      netmask: {type: string}
+                      gateway: {type: string}
+                      dns: {type: array, items: {type: string}}
+      responses:
+        '200':
+          description: OK (the whole system object)
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /api/firmware/update:
@@ -3749,7 +4090,11 @@ paths:
       x-unifi-api: unifi_os
       security: [{ControllerSession: []}]
       responses:
-        '200': {description: 'OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FirmwareRelease'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /api/userCertificates:
@@ -4101,7 +4446,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object}
+            schema: {type: object, maxProperties: 0}
             example: {}
       responses:
         '200':
@@ -4245,6 +4590,56 @@ paths:
                               threshold_policy: {type: string}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
+    post:
+      operationId: createWanSlaMonitor
+      summary: Create a WAN SLA monitor
+      description: |
+        UI capture (2026-12-08, `site-settings.har`): HTTP 201 with the stored monitor, which adds `_id` and a
+        `monitor_id` per target. A `DNS` monitor resolves `domain` against `target`. Blocked: not callable through the
+        generic tool.
+      x-destructive: true
+      tags: [WAN]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WanSlaMonitor'}
+            example:
+              name: Example
+              monitor_health_type: ALL
+              monitors:
+                - type: DNS
+                  target: 192.0.2.53
+                  domain: example.com
+                  interval: 5
+                  time_period: 60
+                  alert: {threshold_policy: all, loss_threshold: 20, latency_threshold: 1500, jitter_threshold: 200}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WanSlaMonitor'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/wan-slas/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Site'}
+      - {name: id, in: path, required: true, description: 'Monitor `_id`', schema: {type: string}}
+    delete:
+      operationId: deleteWanSlaMonitor
+      summary: Delete a WAN SLA monitor
+      description: 'UI capture (2026-12-08): HTTP 204 with no body. Blocked: not callable through the generic tool.'
+      x-destructive: true
+      tags: [WAN]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      responses:
+        '204': {description: Deleted}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
 
   # ================================================================== CONTROLLER: alerts and logs
   /proxy/network/v2/api/site/{site}/system-log/critical:
@@ -4329,6 +4724,19 @@ paths:
                     PORT: {id: '9', name: '9'}
                     DOWNLINK_MACS: {id: '00:00:5e:00:53:03', list_values: ['00:00:5e:00:53:05']}
                     LEARN_MORE: {id: LEARN_MORE_ABOUT_LOOP, name: Learn more, url: 'https://help.ui.com/hc/en-us/articles/24292724428311'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/system-log/critical/mark-all-as-read:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    put:
+      operationId: markCriticalSystemLogsRead
+      summary: Mark every critical System Log entry as read
+      description: 'UI capture (2026-12-08): no body; HTTP 204. Changes only the read state the UI shows. Blocked: not callable through the generic tool.'
+      tags: [Logs]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      responses:
+        '204': {description: Marked as read}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/system-log/all:
@@ -4498,7 +4906,11 @@ paths:
       x-unifi-api: controller
       security: [{ControllerSession: []}]
       responses:
-        '200': {description: 'OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlarmManifest'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /api/notifications/settings:
@@ -4527,6 +4939,38 @@ paths:
                         emailEnabled: {type: boolean}
                         pushEnabled: {type: boolean}
                         visible: {type: boolean}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+    put:
+      operationId: updateConsoleNotificationSettings
+      summary: Update console notification settings
+      description: |
+        UI capture (2026-12-08): partial bodies, one per change: `{mode}` (`custom` seen) or `{events: [{eventId,
+        pushEnabled, emailEnabled}]}` for one event. HTTP 204 with no body. Blocked: not callable through the generic
+        tool.
+      x-destructive: true
+      tags: [Alerts]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mode: {type: string, examples: [custom]}
+                events:
+                  type: array
+                  items:
+                    type: object
+                    required: [eventId]
+                    properties:
+                      eventId: {type: string, examples: [consoleOverloadDetected]}
+                      pushEnabled: {type: boolean}
+                      emailEnabled: {type: boolean}
+      responses:
+        '204': {description: Saved}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -4568,10 +5012,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/FirewallPolicyUi'}
       responses:
-        '200': {description: OK}
-        '201': {description: Created}
+        '201':
+          description: Created (the only status seen in live writes). The stored policy with its `_id` and `index`.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FirewallPolicyUi'}
         '400': {description: Validation failed}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -4591,9 +5038,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: array, items: {type: object, additionalProperties: true}}
+            schema: {type: array, items: {type: object, required: [_id, enabled], properties: {_id: {type: string}, enabled: {type: boolean}}}}
       responses:
-        '200': {description: OK}
+        '200':
+          description: The updated policies, whole (UI capture).
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/FirewallPolicyUi'}}
         '400': {description: Validation failed}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -4616,7 +5067,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {type: object, required: [before_predefined_ids, after_predefined_ids, source_zone_id, destination_zone_id], properties: {before_predefined_ids: {type: array, items: {type: string}, description: 'Custom policies above the system policies, in the new order'}, after_predefined_ids: {type: array, items: {type: string}, description: 'Custom policies below the system policies, in the new order'}, source_zone_id: {type: string}, destination_zone_id: {type: string}}}
       responses:
         '200': {description: OK}
         '400': {description: Validation failed}
@@ -4642,8 +5093,7 @@ paths:
           application/json:
             schema: {type: array, items: {type: string}}
       responses:
-        '200': {description: OK}
-        '204': {description: Deleted}
+        '204': {description: 'Deleted (the only status seen in live writes)'}
         '400': {description: Validation failed}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -4653,7 +5103,7 @@ paths:
     get:
       operationId: listTrafficRules
       summary: Traffic rules (app and domain blocking and rate limits)
-      description: 'Traffic rules (app or domain blocking and rate limits). Shape is passed through as returned.'
+      description: 'Traffic rules (app or domain blocking and rate limits) from older Network versions. On 11.x the UI has no page for them and the list is empty; firewall policies, QoS rules and traffic policy objects replace them. Shape is passed through as returned.'
       tags: [Content filtering]
       x-unifi-api: controller
       security: [{ControllerSession: []}]
@@ -4679,7 +5129,74 @@ paths:
           description: OK
           content:
             application/json:
-              schema: {type: array, items: {type: object, additionalProperties: true}}
+              schema: {type: array, items: {$ref: '#/components/schemas/TrafficRoute'}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+    post:
+      operationId: createTrafficRoute
+      summary: Create a policy-based route
+      description: |
+        v2 endpoint. The UI sends the whole route without `_id` and answers HTTP 201 with the stored route (captured on
+        11.1.61, December 2026). The UI offers no way to create a route switched off; `unifi_console_traffic_route`
+        creates one with `enabled: false`, which the console accepts and stores as sent (verified live on 11.1.61,
+        December 2026). Not callable through the generic tool: use `unifi_console_traffic_route`.
+      tags: [Routing]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      x-destructive: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrafficRoute'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrafficRoute'}
+        '400': {description: Validation failed}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/trafficroutes/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Site'}
+      - {name: id, in: path, required: true, description: Route `_id` (from `listTrafficRoutes`), schema: {type: string}}
+    put:
+      operationId: updateTrafficRoute
+      summary: Update a policy-based route (whole route)
+      description: |
+        v2 endpoint: the UI sends the whole route including `_id`, `enabled` included, and answers HTTP 200 with the stored
+        route. When `matching_target` changes, the UI empties the lists the new target does not use. Not callable through
+        the generic tool: use `unifi_console_traffic_route`.
+      tags: [Routing]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      x-destructive: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrafficRoute'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrafficRoute'}
+        '400': {description: Validation failed}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+    delete:
+      operationId: deleteTrafficRoute
+      summary: Delete a policy-based route
+      description: "Answers HTTP 200 with an empty body. Not callable through the generic tool; use `unifi_console_traffic_route`."
+      tags: [Routing]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      x-destructive: true
+      responses:
+        '200': {description: Deleted}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/content-filtering:
@@ -4786,7 +5303,14 @@ paths:
       x-unifi-api: controller
       security: [{ControllerSession: []}]
       responses:
-        '200': {$ref: '#/components/responses/LegacyList'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/SiteSettingRecord'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/get/setting/{key}:
@@ -4807,7 +5331,14 @@ paths:
       x-unifi-api: controller
       security: [{ControllerSession: []}]
       responses:
-        '200': {$ref: '#/components/responses/LegacyList'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/SiteSettingRecord'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/described-features:
@@ -4816,8 +5347,26 @@ paths:
       operationId: listSiteFeatures
       summary: Feature flags supported on this site and console
       description: |
-        Names such as `ZONE_BASED_FIREWALL`, `WAN_SLA`, `ALARM_MANAGER`, `SWITCH_CUSTOM_ACL_RULES`, `WIREGUARD_VPN_SERVER`
-        (113 on 11.0.81). Check before calling an endpoint whose feature may be absent.
+        Feature flags for this site: 113 on 11.0.81, and 117 on 11.1.61 with `includeSystemFeatures=true`, 9 of them
+        with `feature_exists: false`. Check before calling an endpoint whose feature may be absent. Flags that gate
+        operations in this spec:
+
+        | Flag | Operations |
+        | --- | --- |
+        | `PORT_AUTOMATIONS` | `listPortAutomations` and its writes |
+        | `TRAFFIC_ROUTES`, `TRAFFIC_ROUTE_KILL_SWITCH` | policy-based routes (`listTrafficRoutes`), and their kill switch |
+        | `ZONE_BASED_FIREWALL` | zone-based firewall policies and zones |
+        | `STATIC_DNS` | `listStaticDns` and its writes |
+        | `CUSTOM_DOH_SERVERS` | custom DNS-over-HTTPS servers in the DoH setting |
+        | `USER_DEFINED_NAT_RULES` | NAT rules |
+        | `SWITCH_CUSTOM_ACL_RULES`, `SWITCH_GLOBAL_ACL_RULES` | switch ACL rules |
+        | `WAN_SLA` | WAN SLA profiles |
+        | `OSPF_ROUTING` | OSPF |
+
+        `limitations` explains a flag that is limited or missing: `NOT_ALL_DEVICES_SUPPORT_FEATURE` (the feature exists
+        but some devices, listed by MAC or by port, do not support it) or `NO_SUPPORTED_DEVICES_IN_SETUP` (no device on
+        the site supports it, so `feature_exists` is false). `enabled` appears on some flags, such as SD-WAN, that exist
+        but are switched off.
       tags: [Console]
       x-unifi-api: controller
       security: [{ControllerSession: []}]
@@ -4832,9 +5381,31 @@ paths:
                 type: array
                 items:
                   type: object
+                  required: [name, feature_exists]
                   properties:
                     name: {type: string, examples: [ZONE_BASED_FIREWALL]}
                     feature_exists: {type: boolean}
+                    enabled: {type: boolean, description: 'Present on some flags only, for example `SDWAN_MESH`, `EXTERNAL_DISK`'}
+                    limitations:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          key: {type: string, enum: [NOT_ALL_DEVICES_SUPPORT_FEATURE, NO_SUPPORTED_DEVICES_IN_SETUP], description: 'Other values may exist'}
+                          device_macs: {type: array, items: {$ref: '#/components/schemas/MacAddress'}, description: 'Devices that lack the feature'}
+                          device_ports:
+                            type: array
+                            description: 'Devices (and ports, when only some lack it) that lack the feature'
+                            items:
+                              type: object
+                              properties:
+                                device_mac: {$ref: '#/components/schemas/MacAddress'}
+                                port_numbers: {type: array, items: {type: integer}}
+              example:
+                - {name: PORT_AUTOMATIONS, feature_exists: true}
+                - {name: SDWAN_MESH, feature_exists: true, enabled: false}
+                - {name: TEST_AND_COMMIT_VPN, feature_exists: true, limitations: [{key: NOT_ALL_DEVICES_SUPPORT_FEATURE, device_macs: ['02:00:00:00:00:52']}]}
+                - {name: WIFI_DNS_ASSISTANCE, feature_exists: false, limitations: [{key: NO_SUPPORTED_DEVICES_IN_SETUP, device_macs: ['02:00:00:00:00:52', '02:00:00:00:00:53']}]}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/global/config/network:
@@ -4865,6 +5436,44 @@ paths:
                   ipv6_pd_interfaces: {type: array, items: {type: object, properties: {wan_id: {type: string}, wan_networkgroup: {type: string}}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
+    put:
+      operationId: updateGlobalNetworkConfig
+      summary: Update the site-wide network settings
+      description: |
+        UI capture (2026-12-08, `site-settings.har`, Networks > Global): the body carries `default_security_posture`
+        (`ALLOW_ALL` or `BLOCK_ALL`), the mDNS fields and `ipv6_pd_interfaces`; HTTP 200 with the whole stored object,
+        IGMP and multicast fields included. The security posture decides what traffic between networks is allowed when
+        no policy matches, so treat this as a firewall change. Blocked: not callable through the generic tool.
+      x-destructive: true
+      tags: [Settings]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              properties:
+                default_security_posture: {type: string, enum: [ALLOW_ALL, BLOCK_ALL]}
+                mdns_enabled_for: {type: string, examples: [some]}
+                mdns_enabled_for_network_ids: {type: array, items: {type: string}}
+                ipv6_pd_interfaces:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      wan_id: {type: string}
+                      wan_networkgroup: {type: string, examples: [WAN]}
+      responses:
+        '200':
+          description: OK (the whole stored object, as `getGlobalNetworkConfig` returns it)
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/lan/enriched-configuration:
     parameters: [{$ref: '#/components/parameters/Site'}]
     get:
@@ -4880,6 +5489,47 @@ paths:
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/EnrichedConfiguration'}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/lan/mdns:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    get:
+      operationId: listMdnsServicePresets
+      summary: mDNS service presets for the multicast DNS reflector
+      description: "The service presets the UI offers when you choose which mDNS services to reflect between networks. Each one has a `code`, a display `name` and the service `addresses` it covers (captured 2026-12-02: 26 presets, for example `apple_airPlay`, `google_chromecast` and `sonos`). This is a fixed catalogue, not the site's reflector configuration."
+      tags: [Networks]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    code: {type: string, examples: [apple_airPlay]}
+                    name: {type: string, examples: [Apple AirPlay]}
+                    addresses: {type: array, items: {type: string}, examples: [['_airplay._tcp.local', '_raop._tcp.local']]}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/lan/defaults:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    get:
+      operationId: getLanDefaults
+      summary: Defaults the UI pre-fills for a new network
+      description: "The `networkconf` fields the UI starts a new network from (captured 2026-12-02): a `corporate` network with DHCP on, a 86400 s lease, IPv6 off, mDNS on and IGMP snooping off. Holds no addresses, VLAN or name."
+      tags: [Networks]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LanDefaults'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/wlan/enriched-configuration:
@@ -4929,7 +5579,14 @@ paths:
       x-unifi-api: controller
       security: [{ControllerSession: []}]
       responses:
-        '200': {$ref: '#/components/responses/LegacyList'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/WlanConfLegacy'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
     post:
@@ -4947,7 +5604,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/WlanConfLegacy'}
       responses:
         '200': {$ref: '#/components/responses/LegacyList'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
@@ -4970,7 +5627,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/WlanConfLegacy'}
       responses:
         '200': {$ref: '#/components/responses/LegacyList'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
@@ -5018,12 +5675,366 @@ paths:
     get:
       operationId: listPortProfiles
       summary: Switch port profiles
-      description: 'Switch port profiles (native and tagged networks, PoE, STP and other port settings) that ports can be assigned.'
+      description: |
+        Switch port profiles (native and tagged networks, PoE, STP, storm control and other port settings) that ports
+        can be assigned. A port uses a profile when its `port_overrides` entry carries the profile's `_id` as
+        `portconf_id`. Such an entry holds only `port_idx`, `name`, `poe_mode`, `setting_preference: auto` and
+        `portconf_id`; the profile supplies everything else. `getPortProfileDefaults` gives the values the UI starts a
+        new profile with. Empty `data` when the site has no profiles.
       tags: [Ports & PoE]
       x-unifi-api: controller
       security: [{ControllerSession: []}]
       responses:
-        '200': {$ref: '#/components/responses/LegacyList'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/PortProfile'}}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+    post:
+      operationId: createPortProfile
+      summary: Create a switch port profile
+      description: |
+        The UI sends the whole profile (the `PortProfile` fields without `_id` and `site_id`); the reply holds the saved
+        profile with its new `_id`. Creating a profile changes no port until one is assigned it through
+        `portconf_id` in `updateDeviceSettings`. Not callable through the generic tool: use `unifi_console_port_profile`.
+      tags: [Ports & PoE]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      x-destructive: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PortProfile'}
+      responses:
+        '200':
+          description: OK (one entry, the saved profile)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/PortProfile'}}}
+        '400': {$ref: '#/components/responses/LegacyBadRequest'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/api/s/{site}/rest/portconf/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Site'}
+      - {name: id, in: path, required: true, description: Port profile `_id`, schema: {type: string}}
+    put:
+      operationId: updatePortProfile
+      summary: Update a switch port profile
+      description: |
+        The UI sends the whole profile, including `_id`, `site_id` and `external_id`, and the reply holds the saved
+        profile (captured on 11.1.61, December 2026). Saving a profile that ports use changes those ports at once: the UI
+        sends no device write, so the console pushes the profile to the switches itself.
+
+        `forward` is worked out by the console, not taken from the body; the UI always sends a stale value. With
+        `custom` it is stored as `customize` and with `block_all` as `native`, whatever is sent. With `auto` only a create
+        that leaves `forward` out got `all`: an edit sending a stale `native`, a create sending the matching `all`, and an
+        edit leaving it out all left `customize` stored (verified live on 11.1.61, December 2026). With no exclusions,
+        `customize` still tags every network. `unifi_console_port_profile` never sends `forward`. The console does not store
+        an empty `excluded_networkconf_ids`, `multicast_router_networkconf_ids` or `voice_networkconf_id`. With `custom`,
+        `excluded_networkconf_ids` lists the networks that are **not** tagged; the UI put the old native network there when
+        the native network changed.
+
+        Fields left over from an earlier setting stay stored: `speed` and `full_duplex` after autonegotiation is turned
+        back on, and `_level` or `_rate` values after `stormctrl_type` changes. Not callable through the generic tool: use
+        `unifi_console_port_profile`.
+      tags: [Ports & PoE]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      x-destructive: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PortProfile'}
+      responses:
+        '200':
+          description: OK (one entry, the saved profile)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/PortProfile'}}}
+        '400': {$ref: '#/components/responses/LegacyBadRequest'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+    delete:
+      operationId: deletePortProfile
+      summary: Delete a switch port profile
+      description: |
+        Refused while anything uses the profile:
+        - a port: `400` with `meta.msg` `api.err.ObjectReferredByDevice`, `meta.type` `Device` and the device in
+          `meta.alias_or_mac` and `meta.device_id`. Move the ports off the profile first.
+        - a port automation: `400` with `meta.msg` `api.err.ObjectReferredBy`, `meta.type` `PortAutomation` and the
+          automation in `meta.id` and `meta.name` (captured on 11.1.61, December 2026). Delete the automation or point
+          it at another profile first.
+
+        The UI's failure message names the devices the profile is still assigned to and asks for it to be unassigned
+        from all of them first (UI text, not verified live).
+
+        Not callable through the generic tool: use `unifi_console_port_profile`, which refuses the delete up front and
+        names the ports and automations.
+      tags: [Ports & PoE]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      x-destructive: true
+      responses:
+        '200': {$ref: '#/components/responses/LegacyOk'}
+        '400':
+          description: Refused; a port or a port automation still uses the profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    type: object
+                    properties:
+                      rc: {type: string, enum: [error]}
+                      msg: {type: string, enum: [api.err.ObjectReferredByDevice, api.err.ObjectReferredBy]}
+                      type: {type: string, description: 'What still refers to the profile', examples: [Device, PortAutomation]}
+                      alias_or_mac: {type: string, description: 'Name (or MAC) of that device (type `Device`)'}
+                      device_id: {type: string, description: 'Device `_id` (type `Device`)'}
+                      id: {type: string, description: 'Port automation `id` (type `PortAutomation`)'}
+                      name: {type: string, description: 'Port automation name (type `PortAutomation`)'}
+                  data: {type: array, items: {}}
+              examples:
+                usedByPort:
+                  summary: A port uses the profile
+                  value: {meta: {rc: error, msg: api.err.ObjectReferredByDevice, type: Device, alias_or_mac: 'Office switch', device_id: 0123456789abcdef01234567}, data: []}
+                usedByAutomation:
+                  summary: A port automation uses the profile
+                  value: {meta: {rc: error, msg: api.err.ObjectReferredBy, type: PortAutomation, id: 5d1e9a37-2c4b-4f86-9a0d-7e3b1c6f2a58, name: Cameras}, data: []}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/port-profiles/defaults:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    get:
+      operationId: getPortProfileDefaults
+      summary: Default values for a new switch port profile
+      description: |
+        The settings the UI fills in when a port profile is created. Storm control defaults are given as `_rate`
+        values, although a profile saved from the UI used `stormctrl_type: level` with `_level` percentages.
+        `poe_mode` is null (not set). See `listPortProfiles`.
+      tags: [Ports & PoE]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                properties:
+                  op_mode: {type: string, examples: [switch]}
+                  autoneg: {type: boolean}
+                  flow_control_enabled: {type: boolean}
+                  isolation: {type: boolean}
+                  port_keepalive_enabled: {type: boolean}
+                  poe_mode: {type: ['string', 'null']}
+                  tagged_vlan_mgmt: {type: string, enum: [auto, block_all, custom]}
+                  voice_networkconf_id: {type: string}
+                  dot1x_ctrl: {type: string, examples: [force_authorized]}
+                  lldpmed_enabled: {type: boolean}
+                  lldpmed_notify_enabled: {type: boolean}
+                  egress_rate_limit_kbps_enabled: {type: boolean}
+                  egress_rate_limit_kbps: {type: integer}
+                  stormctrl_bcast_enabled: {type: boolean}
+                  stormctrl_bcast_rate: {type: integer}
+                  stormctrl_mcast_enabled: {type: boolean}
+                  stormctrl_mcast_rate: {type: integer}
+                  stormctrl_ucast_enabled: {type: boolean}
+                  stormctrl_ucast_rate: {type: integer}
+                  stp_port_mode: {type: boolean}
+                  stp_edge_state: {type: string, enum: [auto, enabled, disabled]}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/port-automations:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    get:
+      operationId: listPortAutomations
+      summary: Port automations (apply a port profile when a matching device connects)
+      description: |
+        Settings › Profiles › Port Automations (captured on 11.1.61, December 2026). Each automation applies a port
+        profile to a switch port when a device matching its vendors or MAC OUIs connects there. Automations are tried in
+        `index` order and the first match wins. The UI warns that a changed native network can briefly interrupt the
+        device's connectivity. Needs the `PORT_AUTOMATIONS` feature (`listSiteFeatures`). How long a device is observed
+        before its vendor is trusted is `port_automation_identification_wait_minutes` in the `global_switch` setting
+        group (`SettingGlobalSwitch`).
+      tags: [Ports & PoE]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/PortAutomation'}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+    post:
+      operationId: createPortAutomation
+      summary: Create a port automation
+      description: |
+        v2 endpoint, captured from the UI on 11.1.61 (December 2026): POST of the automation without `id` or `index`;
+        HTTP 201 with the stored automation, which is appended at the next `index`. A new automation is live at once
+        (the UI creates it with `enabled: true`). Not callable through the generic tool: use
+        `unifi_console_port_automation`, which previews, resolves profile, switch and tag names, journals and reads back.
+      tags: [Ports & PoE]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      x-destructive: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PortAutomationWrite'}
+            examples:
+              ouiOnOnePort:
+                summary: One MAC OUI, on port 4 of one switch
+                value:
+                  name: Printers
+                  enabled: true
+                  port_profile_id: 3f6a9c2e-7b1d-4e58-a0c4-9d2e6b8f1a37
+                  match: {vendor_ids: [], mac_ouis: ['0a1b2c']}
+                  scope: {switch_macs: ['02:00:00:00:00:51'], device_tag_ids: [], port_range: {from_port: 4, to_port: 4}}
+              vendorsOnAllSwitches:
+                summary: Two vendors, every port of every switch
+                value:
+                  name: Cameras
+                  enabled: true
+                  port_profile_id: 3f6a9c2e-7b1d-4e58-a0c4-9d2e6b8f1a37
+                  match: {vendor_ids: [94, 96], mac_ouis: []}
+                  scope: {switch_macs: [], device_tag_ids: []}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortAutomation'}
+        '400': {description: Validation failed}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/port-automations/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Site'}
+      - {name: id, in: path, required: true, description: 'Automation `id` (from `listPortAutomations`; the field is `id`, not `_id`)', schema: {type: string}}
+    put:
+      operationId: updatePortAutomation
+      summary: Update a port automation (whole automation)
+      description: |
+        v2 endpoint, captured from the UI on 11.1.61 (December 2026): the UI sends the whole automation without `id` or
+        `index` and the console answers HTTP 200 with the stored automation. Pausing and resuming are the same call with
+        `enabled` changed. When the scope moves from one switch to a device tag or to all switches, the UI leaves out
+        `port_range` and the console stores `null`. Not callable through the generic tool: use
+        `unifi_console_port_automation`, which previews, resolves profile, switch and tag names, journals and reads back.
+      tags: [Ports & PoE]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      x-destructive: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PortAutomationWrite'}
+            examples:
+              pause:
+                summary: Pause an automation
+                value:
+                  name: Cameras
+                  enabled: false
+                  port_profile_id: 3f6a9c2e-7b1d-4e58-a0c4-9d2e6b8f1a37
+                  match: {mac_ouis: [], vendor_ids: [94, 96]}
+                  scope: {device_tag_ids: [], port_range: null, switch_macs: []}
+              deviceTagScope:
+                summary: Limit to the switches in one device tag
+                value:
+                  name: Cameras
+                  enabled: true
+                  port_profile_id: 3f6a9c2e-7b1d-4e58-a0c4-9d2e6b8f1a37
+                  match: {vendor_ids: [94, 96], mac_ouis: []}
+                  scope: {switch_macs: [], device_tag_ids: [8d2f6b1a-4c7e-4a93-b5d0-2e9c7f1a6b48]}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortAutomation'}
+        '400': {description: Validation failed}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+    delete:
+      operationId: deletePortAutomation
+      summary: Delete a port automation
+      description: |
+        HTTP 204 with no body (captured on 11.1.61). Port profiles the automation already applied stay on their ports
+        (UI text). The remaining automations keep their `index` values. Not callable through the generic tool: use
+        `unifi_console_port_automation`, which previews, resolves profile, switch and tag names, journals and reads back.
+      tags: [Ports & PoE]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      x-destructive: true
+      responses:
+        '204': {description: Deleted}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/port-automations/pending:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    get:
+      operationId: listPendingPortAutomations
+      summary: Port automations waiting to be applied
+      description: |
+        Requested by the UI when a port profile is edited (UI capture on 11.1.61, December 2026). An empty array when
+        captured, so the item fields are not known. The name suggests ports where an automation matched but has not
+        yet applied its profile, for example during the Device Identification Delay; that is not verified.
+      tags: [Ports & PoE]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      responses:
+        '200':
+          description: OK (array)
+          content:
+            application/json:
+              schema: {type: array, items: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/device-tags:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    get:
+      operationId: listControllerDeviceTags
+      summary: Device tags (controller view, with member MACs)
+      description: |
+        The device tags the UI offers as a port automation scope (captured on 11.1.61, December 2026). Each tag has its
+        `_id`, `name` and the MACs of its member devices. The same tags are in the Integration API's `listDeviceTags`
+        with integration ids. Port automation `scope.device_tag_ids` holds the `_id` from this list.
+      tags: [Devices]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    _id: {type: string}
+                    name: {type: string, examples: [Access Points]}
+                    member_device_macs: {type: array, items: {$ref: '#/components/schemas/MacAddress'}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/rest/routing:
@@ -5031,12 +6042,94 @@ paths:
     get:
       operationId: listStaticRoutes
       summary: Static routes
-      description: 'Static routes on the gateway: destination, next hop or interface, distance and enabled state.'
+      description: 'Static routes on the gateway: destination subnet, next hop, interface or blackhole, and enabled state.'
       tags: [Routing]
       x-unifi-api: controller
       security: [{ControllerSession: []}]
       responses:
-        '200': {$ref: '#/components/responses/LegacyList'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/StaticRoute'}}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+    post:
+      operationId: createStaticRoute
+      summary: Create a static route
+      description: |
+        The UI sends `{enabled, name, type: static-route, static-route_type, static-route_network, gateway_type: default,
+        gateway_device}` plus `static-route_nexthop` or `static-route_interface` for the route type, and the reply holds
+        the saved route (captured on 11.1.61, December 2026). The UI offers no way to create a route switched off;
+        `unifi_console_static_route` creates one with `enabled: false`, which the console accepts and stores (verified
+        live on 11.1.61, December 2026). Not callable through the generic tool: use `unifi_console_static_route`.
+      tags: [Routing]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      x-destructive: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StaticRoute'}
+      responses:
+        '200':
+          description: OK (one entry, the saved route)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/StaticRoute'}}}
+        '400': {$ref: '#/components/responses/LegacyBadRequest'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/api/s/{site}/rest/routing/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Site'}
+      - {name: id, in: path, required: true, description: Static route `_id`, schema: {type: string}}
+    put:
+      operationId: updateStaticRoute
+      summary: Update a static route
+      description: |
+        The UI sends the whole route, `enabled` included, so switching a route on or off is an update. When
+        `static-route_type` changes, the UI leaves out the old type's field but the console keeps it stored (a blackhole
+        route still holds its old `static-route_nexthop` and `static-route_interface`). The type alone decides which
+        field applies. Not callable through the generic tool: use `unifi_console_static_route`.
+      tags: [Routing]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      x-destructive: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StaticRoute'}
+      responses:
+        '200':
+          description: OK (one entry, the saved route)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/StaticRoute'}}}
+        '400': {$ref: '#/components/responses/LegacyBadRequest'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+    delete:
+      operationId: deleteStaticRoute
+      summary: Delete a static route
+      description: "Returns HTTP 200 with empty `data`. Not callable through the generic tool; use `unifi_console_static_route`."
+      tags: [Routing]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      x-destructive: true
+      responses:
+        '200': {$ref: '#/components/responses/LegacyOk'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/rest/usergroup:
@@ -5049,7 +6142,14 @@ paths:
       x-unifi-api: controller
       security: [{ControllerSession: []}]
       responses:
-        '200': {$ref: '#/components/responses/LegacyList'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/BandwidthProfile'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/rest/radiusprofile:
@@ -5062,7 +6162,14 @@ paths:
       x-unifi-api: controller
       security: [{ControllerSession: []}]
       responses:
-        '200': {$ref: '#/components/responses/LegacyList'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/RadiusProfileLegacy'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/rest/scheduletask:
@@ -5075,7 +6182,14 @@ paths:
       x-unifi-api: controller
       security: [{ControllerSession: []}]
       responses:
-        '200': {$ref: '#/components/responses/LegacyList'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/LegacyEnvelope'}
+                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/ScheduledTask'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/rest/dhcpoption:
@@ -5083,12 +6197,60 @@ paths:
     get:
       operationId: listDhcpOptions
       summary: Custom DHCP options
-      description: 'Custom DHCP options that networks can hand out. Empty when captured, so record fields are not known.'
+      description: |
+        Custom DHCP options that networks can hand out (a network's DHCP custom options). The option defines the code
+        and value type; a network that uses it lists it in its DHCP settings.
       tags: [Networks]
       x-unifi-api: controller
       security: [{ControllerSession: []}]
       responses:
         '200': {$ref: '#/components/responses/LegacyList'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+    post:
+      operationId: createDhcpOption
+      summary: Create a custom DHCP option
+      description: |
+        UI capture (2026-12-08, `dhcp-option.har`): the body below; HTTP 200 with the stored option in `data[0]`, which
+        adds `_id` and `site_id`. The UI then saves the network that uses it (`updateNetworkConfig`). Blocked: not
+        callable through the generic tool.
+      x-destructive: true
+      tags: [Networks]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DhcpOption'}
+            example: {code: 224, name: EXAMPLE_OPTION, type: text, signed: false}
+      responses:
+        '200':
+          description: OK (envelope; `data[0]` is the stored option)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LegacyEnvelope'}
+        '400': {$ref: '#/components/responses/LegacyBadRequest'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/api/s/{site}/rest/dhcpoption/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Site'}
+      - {name: id, in: path, required: true, description: 'Option `_id`', schema: {type: string}}
+    delete:
+      operationId: deleteDhcpOption
+      summary: Delete a custom DHCP option
+      description: 'UI capture (2026-12-08): HTTP 200 with an empty `data`. Blocked: not callable through the generic tool.'
+      x-destructive: true
+      tags: [Networks]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      responses:
+        '200':
+          description: Deleted (envelope with an empty `data`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LegacyEnvelope'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/rest/dpiapp:
@@ -5349,6 +6511,23 @@ paths:
               schema: {type: array, items: {type: object, additionalProperties: true}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/mclag-groups:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    get:
+      operationId: listMclagGroups
+      summary: MC-LAG groups (multi-chassis link aggregation)
+      description: 'Pairs of switches that share link aggregation groups across chassis. Empty array when captured, so item fields are not known. See also `listControllerSwitchStacks`.'
+      tags: [Switching]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/hotspot/info:
     parameters: [{$ref: '#/components/parameters/Site'}]
     get:
@@ -5391,7 +6570,7 @@ paths:
     get:
       operationId: listRadiusUsers
       summary: Users on the gateway's built-in RADIUS server
-      description: 'Accounts on the built-in RADIUS server (802.1X, WPA-Enterprise, L2TP). Empty array when captured, so item fields are not known; any password fields are redacted.'
+      description: 'Accounts on the built-in RADIUS server (802.1X, WPA-Enterprise, L2TP). Passwords (`x_password`) are redacted.'
       tags: [Supporting resources]
       x-unifi-api: controller
       security: [{ControllerSession: []}]
@@ -5401,6 +6580,51 @@ paths:
           content:
             application/json:
               schema: {type: array, items: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/radius/users/batch_add:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    post:
+      operationId: batchAddRadiusUsers
+      summary: Add RADIUS users
+      description: |
+        UI capture (2026-12-08, `radius-user.har`): an array of users; HTTP 201 with the stored users, which add `_id`
+        and `group_policy` (`GLOBAL`). The UI sends `tunnel_type` 8 and `tunnel_medium_type` 6 with a VLAN (RFC 2868:
+        VLAN over IEEE 802). Blocked: not callable through the generic tool.
+      x-destructive: true
+      tags: [Supporting resources]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: array, items: {$ref: '#/components/schemas/RadiusUser'}}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/RadiusUser'}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/radius/users/batch_delete:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    post:
+      operationId: batchDeleteRadiusUsers
+      summary: Delete RADIUS users
+      description: 'UI capture (2026-12-08): an array of user `_id`s; HTTP 200 with an empty body. Blocked: not callable through the generic tool.'
+      x-destructive: true
+      tags: [Supporting resources]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: array, items: {type: string}}
+      responses:
+        '200': {description: 'Deleted (empty body)'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/test-configs:
@@ -5441,6 +6665,36 @@ paths:
                   properties:
                     mask: {type: integer, examples: [24]}
                     ip_subnets: {type: array, items: {type: string}, examples: [[192.168.2.1, 192.168.3.1]]}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/fingerprint_devices/{id}:
+    get:
+      operationId: getFingerprintDatabase
+      summary: Device fingerprint database (ID-to-name lookup tables)
+      description: >-
+        Lookup tables that turn the numeric IDs in a client's `fingerprint` object (`dev_id`, `dev_cat`, `dev_family`,
+        `dev_vendor`, `os_class`, `os_name`) into names. The UI loads `0` and `1`. Captured 2026-12-02: `0` is the large
+        table (6,131 devices, 1,366 vendors, about 900 KB) and also has `ctag_ids`; `1` is a smaller one (1,060 devices).
+        Clients' fingerprints use table `0` (live, 11.1.61, 2026-12-08: every client had `computed_engine: 0`; for 13 of
+        14 the vendor of the table-0 `dev_id` matched `dev_vendor`, against 1 in table `1`; and clients use `dev_cat`
+        values such as 44 and 49 that only table 0 has). The raw `dev_id` is often a poor match (unrelated clients
+        resolved to the same tablet); `computed_dev_id`, with `dev_id_override` when set, is the device the UI shows. The
+        result is large: narrow it with `fields`, for example `vendor_ids` or `dev_type_ids`.
+      tags: [Supporting resources]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 'Table number. The UI requests `0` and `1`; other values not tried.'
+          schema: {type: integer, enum: [0, 1]}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FingerprintDatabase'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/timezones:
@@ -6666,15 +7920,64 @@ paths:
     parameters: [{$ref: '#/components/parameters/Site'}]
     get:
       operationId: listActiveRoutes
-      summary: Active routing table (gateway)
+      summary: Active routing table (gateway, legacy endpoint)
       description: |
-        Shape not yet captured: the response was an empty list on this site (no static or learned routes
-        beyond the connected networks). Compare `listStaticRoutes`, which is the configured set.
+        An empty list when captured on this site, so the shape is not known. The UI on 11.1.61 reads the live table
+        from `listRoutes` instead; use that. Compare `listStaticRoutes`, which is the
+        configured set.
       tags: [Routing]
       x-unifi-api: controller
       security: [{ControllerSession: []}]
       responses:
         '200': {$ref: '#/components/responses/LegacyList'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+
+  /proxy/network/v2/api/site/{site}/routes:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    get:
+      operationId: listRoutes
+      summary: The gateway's routing table
+      description: |
+        The routes the gateway is using now, IPv4 and IPv6, as the Settings > Routing pages show them (UI captures on
+        11.1.61, December 2026). `origin` says where each came from: `Kernel` for connected networks, `DHCP` and `RA`
+        for the default routes learned on a WAN, `Static` for an enabled static route (its `distance` is the route's
+        metric) and `PBR` for the tables that policy-based routes use. A route outside the main table carries `table`.
+        `interface` in a next hop is a network id (`listNetworkConfig`). The console answered once with HTTP 500
+        `api.err.TimeoutException` and then normally; retry once before treating that as a fault.
+      tags: [Routing]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/RouteTableEntry'}}
+                  truncated: {type: boolean, description: '`false` in every capture; presumably `true` when the table was cut short'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+
+  /proxy/network/v2/api/site/{site}/bgp/config/all:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    get:
+      operationId: listBgpConfigs
+      summary: BGP configurations
+      description: |
+        Requested by the Settings > Routing pages (UI capture on 11.1.61, December 2026). An empty array on this site,
+        which runs no BGP, so the item fields are not known.
+      tags: [Routing]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      responses:
+        '200':
+          description: OK (array)
+          content:
+            application/json:
+              schema: {type: array, items: {type: object, additionalProperties: true}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -6887,8 +8190,8 @@ paths:
       operationId: listMacAclRules
       summary: MAC ACL rules (controller format, layer-2 access control)
       description: |
-        Shape not yet captured: empty on this site. Not the same as the Integration API ACL rules
-        (the ACL rules tag). Upstream notes that `GET /acl-rules/{id}` returns 405, so list and filter.
+        Switch ACL rules as the UI keeps them (Policy Engine > ACL rules). Each rule's `external_id` is what the
+        Integration API ACL rules call `id`. Upstream notes that `GET /acl-rules/{id}` returns 405, so list and filter.
       tags: [ACL rules]
       x-unifi-api: controller
       security: [{ControllerSession: []}]
@@ -6899,7 +8202,106 @@ paths:
             application/json:
               schema:
                 type: array
-                items: {type: object, additionalProperties: true}
+                items: {$ref: '#/components/schemas/MacAclRule'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+    post:
+      operationId: createMacAclRule
+      summary: Create an ACL rule (controller format)
+      description: |
+        UI capture (2026-12-08, `mac-acl.har`): HTTP 201 with the stored rule, which adds `_id`, `external_id` and an
+        empty `ips_or_subnets` and `specific_mac_addresses` on each traffic side. `specific_enforcers` are the MACs of
+        the switches that apply the rule. Blocked: not callable through the generic tool.
+      x-destructive: true
+      tags: [ACL rules]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MacAclRule'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MacAclRule'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+    put:
+      operationId: batchUpdateMacAclRules
+      summary: Change several ACL rules at once
+      description: |
+        UI capture (2026-12-08): the list's on/off switch sends `[{_id, enabled}]`; HTTP 200 with the whole stored
+        rules. Blocked: not callable through the generic tool.
+      x-destructive: true
+      tags: [ACL rules]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                required: [_id]
+                additionalProperties: true
+                properties:
+                  _id: {type: string}
+                  enabled: {type: boolean}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/MacAclRule'}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/acl-rules/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Site'}
+      - {name: id, in: path, required: true, description: 'Rule `_id`', schema: {type: string}}
+    put:
+      operationId: updateMacAclRule
+      summary: Update an ACL rule (controller format)
+      description: 'UI capture (2026-12-08): the whole rule with `_id`; HTTP 200 with the stored rule. Blocked: not callable through the generic tool.'
+      x-destructive: true
+      tags: [ACL rules]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MacAclRule'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MacAclRule'}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/acl-rules/batch-delete:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    post:
+      operationId: batchDeleteMacAclRules
+      summary: Delete ACL rules (controller format)
+      description: 'UI capture (2026-12-08): an array of rule `_id`s; HTTP 200 with an empty body. Blocked: not callable through the generic tool.'
+      x-destructive: true
+      tags: [ACL rules]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: array, items: {type: string}}
+      responses:
+        '200': {description: 'Deleted (empty body)'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -6910,8 +8312,8 @@ paths:
       summary: NAT rules (masquerade, source and destination NAT)
       description: |
         Custom NAT rules from the Settings > Routing > NAT page (UI captures, November 2026). Port forwards are a separate
-        resource (`listPortForwards`). `type` seen: `MASQUERADE` and `SNAT`; `DNAT` appears only in UI strings and is
-        not verified.
+        resource (`listPortForwards`). `type` seen: `MASQUERADE`, `SNAT` and `DNAT` (captured December 2026,
+        `nat-dnat.har`).
       tags: [Port forwarding & NAT]
       x-unifi-api: controller
       security: [{ControllerSession: []}]
@@ -6929,8 +8331,12 @@ paths:
       operationId: createNatRule
       summary: Create a NAT rule
       description: |
-        UI capture: POST of the rule without `_id`; HTTP 201 with the stored rule. Blocked: not callable through the
-        generic tool, and no typed tool exists.
+        UI capture: POST of the rule without `_id`; HTTP 201 with the stored rule. The console fills each filter's
+        `firewall_group_ids`, `invert_address` and `invert_port` when they are left out. `rule_index` must be one no
+        other rule has: a duplicate is refused with HTTP 400 `api.err.NatRuleInvalidParameters` "duplicate rule_index"
+        (live, 11.1.61, 2026-12-08). The UI sends the next free index.
+        Not callable through the generic tool: use `unifi_console_nat_rule`, which previews, checks the
+        interface and filters, journals and reads back.
       x-destructive: true
       tags: [Port forwarding & NAT]
       x-unifi-api: controller
@@ -6956,8 +8362,10 @@ paths:
       operationId: updateNatRule
       summary: Update a NAT rule (whole rule)
       description: |
-        UI capture: the UI sends the whole rule including `_id` (HTTP 200). Blocked: not callable through the generic
-        tool, and no typed tool exists.
+        UI capture: the UI sends the whole rule including `_id` (HTTP 200). A field left out of the body is removed
+        from the rule: a PUT without `port` cleared the stored translated port.
+        Not callable through the generic tool: use `unifi_console_nat_rule`, which previews, checks the
+        interface and filters, journals and reads back.
       x-destructive: true
       tags: [Port forwarding & NAT]
       x-unifi-api: controller
@@ -6982,8 +8390,9 @@ paths:
       operationId: deleteNatRule
       summary: Delete a NAT rule
       description: |
-        UI capture: a plain DELETE (not a `batch-delete` POST); HTTP 200 with no body. Blocked: not callable through the
-        generic tool, and no typed tool exists.
+        UI capture: a plain DELETE (not a `batch-delete` POST); HTTP 200 with no body.
+        Not callable through the generic tool: use `unifi_console_nat_rule`, which previews, checks the
+        interface and filters, journals and reads back.
       x-destructive: true
       tags: [Port forwarding & NAT]
       x-unifi-api: controller
@@ -7016,7 +8425,7 @@ paths:
             application/json:
               schema:
                 type: array
-                items: {type: object, additionalProperties: true}
+                items: {$ref: '#/components/schemas/QosRule'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
     post:
@@ -7033,10 +8442,9 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/QosRule'}
       responses:
-        '200': {description: OK}
-        '201': {description: Created}
+        '201': {description: 'Created (the only status seen in live writes)'}
         '400': {description: Validation failed}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -7057,10 +8465,9 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/QosRule'}
       responses:
-        '200': {description: OK}
-        '204': {description: Updated}
+        '200': {description: 'OK (the only status seen in live writes)'}
         '400': {description: Validation failed}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -7083,8 +8490,7 @@ paths:
           application/json:
             schema: {type: array, items: {type: string}}
       responses:
-        '200': {description: OK}
-        '204': {description: Deleted}
+        '204': {description: 'Deleted (the only status seen in live writes)'}
         '400': {description: Validation failed}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -7179,8 +8585,7 @@ paths:
       x-unifi-api: controller
       security: [{ControllerSession: [], CsrfToken: []}]
       responses:
-        '200': {description: OK}
-        '204': {description: Deleted}
+        '200': {description: 'OK (the only status seen in live writes)'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -7241,8 +8646,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/NetworkMemberGroup'}
       responses:
-        '200': {description: OK}
-        '204': {description: Updated}
+        '200': {description: 'OK (the only status seen in live writes)'}
         '400': {description: "Validation failed (partial body, bad member)"}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -7257,8 +8661,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, description: Group id (from `listNetworkMemberGroups`), schema: {type: string}}
       responses:
-        '200': {description: OK}
-        '204': {description: Deleted}
+        '204': {description: 'Deleted (the only status seen in live writes)'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -7283,8 +8686,7 @@ paths:
             examples:
               clients: {summary: Client group, value: {name: Cameras, type: CLIENTS, members: ['aa:bb:cc:dd:ee:01']}}
       responses:
-        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/NetworkMemberGroup'}}}}
-        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/NetworkMemberGroup'}}}}
+        '201': {description: 'Created (the only status seen in live writes)', content: {application/json: {schema: {$ref: '#/components/schemas/NetworkMemberGroup'}}}}
         '400': {description: Validation failed}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -7445,7 +8847,7 @@ paths:
           description: OK
           content:
             application/json:
-              schema: {type: array, items: {type: object, additionalProperties: true}}
+              schema: {type: array, items: {$ref: '#/components/schemas/TrafficPolicyObject'}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -7466,10 +8868,9 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/TrafficPolicyObject'}
       responses:
-        '200': {description: OK}
-        '201': {description: Created}
+        '201': {description: 'Created (the only status seen in live writes)'}
         '400': {description: Validation failed}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -7492,10 +8893,9 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/TrafficPolicyObject'}
       responses:
-        '200': {description: OK}
-        '204': {description: Updated}
+        '200': {description: 'OK (the only status seen in live writes)'}
         '400': {description: Validation failed}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -7510,8 +8910,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, description: Object id (from `listTrafficPolicyObjects`), schema: {type: string}}
       responses:
-        '200': {description: OK}
-        '204': {description: Deleted}
+        '204': {description: 'Deleted (the only status seen in live writes)'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -7589,7 +8988,7 @@ paths:
           description: OK
           content:
             application/json:
-              schema: {}
+              schema: {type: object, properties: {server_names: {type: array, items: {type: string}, examples: [[cloudflare, google, quad9-doh-ip4-port443-filter-pri]]}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -7607,7 +9006,7 @@ paths:
           description: OK
           content:
             application/json:
-              schema: {type: object, properties: {state: {type: string, examples: [off]}, server_names: {type: array, items: {type: string}, examples: [[cloudflare, google]]}}}
+              schema: {type: object, properties: {state: {type: string, examples: ['off']}, server_names: {type: array, items: {type: string}, examples: [[cloudflare, google]]}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -7661,7 +9060,36 @@ paths:
           description: OK
           content:
             application/json:
-              schema: {type: object, properties: {state: {type: string, examples: [off]}, identity_certificate_all_users: {type: boolean}, identity_certificate_groups: {type: array, items: {type: string}}, identity_certificate_users: {type: array, items: {type: string}}}}
+              schema: {type: object, properties: {state: {type: string, examples: ['off']}, identity_certificate_all_users: {type: boolean}, identity_certificate_groups: {type: array, items: {type: string}}, identity_certificate_users: {type: array, items: {type: string}}}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+    put:
+      operationId: updateSslInspectionSetting
+      summary: Update the SSL inspection setting
+      description: |
+        UI capture (2026-12-08): the whole object as `getSslInspectionSetting` returns it; HTTP 200 echoes it. Only
+        `state: off` was sent. Blocked: not callable through the generic tool.
+      x-destructive: true
+      tags: [SSL inspection]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                state: {type: string, examples: ['off']}
+                identity_certificate_all_users: {type: boolean}
+                identity_certificate_groups: {type: array, items: {type: string}}
+                identity_certificate_users: {type: array, items: {type: string}}
+      responses:
+        '200':
+          description: OK (echo of the stored setting)
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -7855,7 +9283,7 @@ paths:
             application/json:
               schema:
                 type: array
-                items: {type: object, additionalProperties: true}
+                items: {$ref: '#/components/schemas/FirewallAppBlock'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
     post:
@@ -7874,9 +9302,7 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: array
-              items: {type: object, additionalProperties: true}
+            schema: {type: array, items: {$ref: '#/components/schemas/FirewallAppBlock'}, description: 'The complete collection; `[]` deletes every entry.'}
       responses:
         '200': {description: OK (the new array)}
         '400': {description: Validation failed}
@@ -7955,12 +9381,48 @@ paths:
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
+  /proxy/network/v2/api/site/{site}/ports/{mac}/reset-auto-edge:
+    parameters:
+      - {$ref: '#/components/parameters/Site'}
+      - name: mac
+        in: path
+        required: true
+        description: Switch MAC address
+        schema: {$ref: '#/components/schemas/MacAddress'}
+    post:
+      operationId: resetPortAutoEdge
+      summary: Re-detect the STP edge state of switch ports
+      description: |
+        For ports with `stp_edge_state: auto`, clears what the switch worked out (`port_system_overrides[].stp_edge_state_auto_detected`
+        on the device) so it detects again. The body lists the ports. Changes no saved setting, but the ports' spanning
+        tree state is recalculated. Blocked: not callable through the generic tool.
+      tags: [Ports & PoE]
+      x-unifi-api: controller
+      security: [{ControllerSession: [], CsrfToken: []}]
+      x-destructive: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                required: [port_idx]
+                properties:
+                  port_idx: {type: integer}
+            example: [{port_idx: 3}]
+      responses:
+        '204': {description: Done; no body}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+
   /proxy/network/v2/api/site/{site}/ports/mac-tables:
     parameters: [{$ref: '#/components/parameters/Site'}]
     post:
       operationId: getPortMacTables
       summary: MAC address tables for selected switch ports
-      description: "Read-only despite POST. Body is a list of `{mac, ports[]}` (switch MAC and port numbers). Shape of the response not yet captured."
+      description: "Read-only despite POST. Body is a list of `{mac, ports[]}` (switch MAC and port numbers). The response gives, per switch and port, the MAC addresses learned there with their VLAN and age (seconds). Use it to find which port a client is behind."
       tags: [Ports & PoE]
       x-unifi-api: controller
       security: [{ControllerSession: [], CsrfToken: []}]
@@ -7982,7 +9444,30 @@ paths:
           description: OK
           content:
             application/json:
-              schema: {}
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [mac, ports]
+                  properties:
+                    mac: {$ref: '#/components/schemas/MacAddress'}
+                    ports:
+                      type: array
+                      items:
+                        type: object
+                        required: [port_idx, mac_table]
+                        properties:
+                          port_idx: {type: integer}
+                          mac_table:
+                            type: array
+                            items:
+                              type: object
+                              required: [mac, age]
+                              properties:
+                                mac: {$ref: '#/components/schemas/MacAddress'}
+                                vlan: {type: integer}
+                                age: {type: integer, description: 'Seconds since the entry was last refreshed'}
+              example: [{mac: '00:00:5e:00:53:04', ports: [{port_idx: 3, mac_table: [{mac: '00:00:5e:00:53:21', vlan: 1, age: 12}]}]}]
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -7991,7 +9476,9 @@ paths:
     post:
       operationId: queryPortSystemLogs
       summary: System Log entries for one switch port
-      description: "Read-only despite POST. Used by the port panel. Response shape not yet captured."
+      description: |
+        Read-only despite POST. Used by the port panel. Returns one page of System Log entries that concern the port
+        (captured 2026-12-08: an `AUDIT` configuration change and `CLIENT_CONNECTED_WIRED` entries).
       tags: [Ports & PoE]
       x-unifi-api: controller
       security: [{ControllerSession: [], CsrfToken: []}]
@@ -8014,7 +9501,13 @@ paths:
           description: OK
           content:
             application/json:
-              schema: {}
+              schema:
+                type: object
+                properties:
+                  data: {type: array, items: {$ref: '#/components/schemas/SystemLogEntry'}}
+                  page_number: {type: integer}
+                  total_element_count: {type: integer}
+                  total_page_count: {type: integer}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -8126,6 +9619,40 @@ paths:
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
+  /proxy/network/v2/api/site/{site}/magicsitetositevpn/configs:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    get:
+      operationId: listMagicSiteToSiteVpnConfigs
+      summary: Site Magic (automatic site-to-site VPN) configurations
+      description: "Site Magic SD-WAN tunnels configured for this site. Empty array when captured (2026-12-02, no Site Magic in use), so item fields are not known."
+      tags: [VPN]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /proxy/network/v2/api/site/{site}/shadowmode/info:
+    parameters: [{$ref: '#/components/parameters/Site'}]
+    get:
+      operationId: getShadowModeInfo
+      summary: Shadow Mode (gateway failover pair) status
+      description: "Status of Shadow Mode, the UI name for a redundant gateway pair. Empty object when captured (2026-12-02, single gateway), so the fields are not known."
+      tags: [Devices]
+      x-unifi-api: controller
+      security: [{ControllerSession: []}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/vpn/connections:
     parameters: [{$ref: '#/components/parameters/Site'}]
     get:
@@ -8180,9 +9707,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/FirewallPolicyUi'}
       responses:
-        '200': {description: OK}
+        '200':
+          description: The stored policy (UI capture).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FirewallPolicyUi'}
         '400': {description: Validation failed}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -8586,7 +10117,7 @@ components:
     # ================================================================ Integration: devices
     DeviceState:
       type: string
-      enum: [ONLINE, OFFLINE, PENDING_ADOPTION, UPDATING, GETTING_READY, ADOPTING, DELETING, CONNECTION_INTERRUPTED, ISOLATED]
+      enum: [ONLINE, OFFLINE, PENDING_ADOPTION, UPDATING, GETTING_READY, ADOPTING, DELETING, CONNECTION_INTERRUPTED, ISOLATED, U5G_INCORRECT_TOPOLOGY]
       examples: [ONLINE]
     DeviceBase:
       type: object
@@ -8629,9 +10160,9 @@ components:
           type: object
           properties:
             enabled: {type: boolean}
-            standard: {type: string, examples: [802.3af, 802.3at, 802.3bt]}
-            state: {type: string, examples: [UP, DOWN]}
-            type: {type: integer, description: 'PoE type (1-4)', examples: [3]}
+            standard: {type: string, enum: [802.3af, 802.3at, 802.3bt]}
+            state: {type: string, enum: [UP, DOWN, LIMITED, UNKNOWN], description: 'Whether the port is supplying power'}
+            type: {type: integer, enum: [1, 2, 3, 4], description: 'PoE type'}
     DeviceRadio:
       type: object
       properties:
@@ -8639,6 +10170,7 @@ components:
         wlanStandard: {type: string, enum: [802.11a, 802.11b, 802.11g, 802.11n, 802.11ac, 802.11ax, 802.11be, 802.11ah]}
         channel: {type: integer, examples: [36]}
         channelWidthMHz: {type: integer, examples: [40, 80]}
+        txPowerMode: {type: string, enum: [AUTO, LOW, MEDIUM, HIGH, CUSTOM, DISABLED]}
     DeviceDetails:
       allOf:
         - {$ref: '#/components/schemas/DeviceBase'}
@@ -8869,7 +10401,7 @@ components:
           items:
             type: object
             properties:
-              resourceType: {type: string, examples: [CLIENT, WIFI_BROADCAST, FIREWALL_ZONE]}
+              resourceType: {type: string, enum: [CLIENT, DEVICE, STATIC_ROUTE, OSPF_ROUTE, NEXT_AI, WIFI, NAT_RULE, SD_WAN, WAN]}
               referenceCount: {type: integer}
               references: {type: array, items: {type: object, properties: {referenceId: {type: string, format: uuid}}}}
 
@@ -9222,6 +10754,57 @@ components:
         - {$ref: '#/components/schemas/Page'}
         - properties: {data: {type: array, items: {$ref: '#/components/schemas/Voucher'}}}
 
+    HotspotGuestPersonalWifiPassword:
+      type: object
+      required: [ssid, chosenByGuest]
+      properties:
+        ssid: {type: string, description: 'Wi-Fi the password joins', examples: [Hotel Guests]}
+        chosenByGuest: {type: boolean, description: 'Whether the guest chose the password on the Hotspot portal'}
+        password: {type: string, description: 'Left out for read-only API keys and for a password the guest chose. Redacted by this server.'}
+    HotspotGuest:
+      type: object
+      required: [id, macAddress, authorization]
+      properties:
+        id: {type: string, format: uuid, description: 'Id of the guest authorisation'}
+        macAddress: {type: string, description: 'Guest device MAC, lower case', examples: ['00:00:5e:00:53:10']}
+        authorization:
+          type: object
+          required: [authorizationMethod, authorizedAt, expiresAt]
+          properties:
+            authorizedAt: {type: string, format: date-time}
+            authorizationMethod: {type: string, enum: [VOUCHER, API, OTHER]}
+            expiresAt: {type: string, format: date-time, description: 'When access ends automatically'}
+            voucherId: {type: string, format: uuid, description: 'Voucher the guest signed in with, if any'}
+            dataUsageLimitMBytes: {type: integer, examples: [1024]}
+            rxRateLimitKbps: {type: integer, description: 'Download limit', examples: [1000]}
+            txRateLimitKbps: {type: integer, description: 'Upload limit', examples: [1000]}
+            usage:
+              type: object
+              required: [durationSec, rxBytes, txBytes, bytes]
+              properties:
+                durationSec: {type: integer}
+                rxBytes: {type: integer}
+                txBytes: {type: integer}
+                bytes: {type: integer}
+        guestDetails:
+          type: object
+          description: 'What the guest entered on the portal; absent when nothing was. Names and email only for admin API keys, and only when the site''s guest data consent allows.'
+          properties:
+            roomNumber: {type: string, examples: ['101']}
+            firstName: {type: string}
+            lastName: {type: string}
+            email: {type: string}
+        personalWifiPassword: {$ref: '#/components/schemas/HotspotGuestPersonalWifiPassword'}
+    HotspotGuestPage:
+      allOf:
+        - {$ref: '#/components/schemas/Page'}
+        - properties: {data: {type: array, items: {$ref: '#/components/schemas/HotspotGuest'}}}
+    HotspotGuestUnauthorizationResult:
+      type: object
+      required: [unauthorizedGuestDeviceCount]
+      properties:
+        unauthorizedGuestDeviceCount: {type: integer, description: 'Guest devices whose access ended in this call', examples: [1]}
+
     # ================================================================ Integration: switching
     LagMember:
       type: object
@@ -9251,7 +10834,7 @@ components:
             properties:
               id: {type: integer}
               macAddress: {type: string}
-              role: {type: string, examples: [ACTIVE_CONTROLLER]}
+              role: {type: string, enum: [ACTIVE_CONTROLLER, BACKUP_CONTROLLER, MEMBER]}
               order: {type: integer}
         lags: {type: array, items: {$ref: '#/components/schemas/Lag'}}
         metadata: {$ref: '#/components/schemas/Metadata'}
@@ -9265,7 +10848,7 @@ components:
           items:
             type: object
             properties:
-              role: {type: string, examples: [TOP]}
+              role: {type: string, enum: [TOP, BOTTOM]}
               deviceId: {type: string, format: uuid}
               linkPortIdxs: {type: array, items: {type: integer}}
         lags: {type: array, items: {$ref: '#/components/schemas/Lag'}}
@@ -9305,12 +10888,12 @@ components:
                 allOf:
                   - {$ref: '#/components/schemas/NamedResource'}
                   - properties:
-                      type: {type: string, examples: [IPSEC, OPENVPN, SITE_MAGIC]}
+                      type: {type: string, examples: [IPSEC, OPENVPN, WIREGUARD, SITE_MAGIC]}
                       metadata:
                         type: object
                         properties:
-                          origin: {type: string}
-                          source: {type: [string, 'null']}
+                          origin: {type: string, examples: [USER_DEFINED, DERIVED]}
+                          source: {type: [string, 'null'], description: '`SDWAN` when `origin` is `DERIVED` (an SD-WAN tunnel)', examples: [SDWAN]}
     DeviceTagPage:
       allOf:
         - {$ref: '#/components/schemas/Page'}
@@ -12355,19 +13938,27 @@ components:
     # ================================================================ Controller API
     PortForwardBody:
       type: object
-      description: Port forward record (legacy `rest/portforward`). On create all 11 keys below are sent; on update only the changed keys.
+      description: |
+        Port forward record (legacy `rest/portforward`). On create all 11 keys below are sent; on update only the changed
+        keys.
+
+        Warnings the UI shows (UI text, not verified live): a WAN behind NAT or CGNAT has no public address, so the same
+        port must also be forwarded upstream (by the router in front, or by the ISP); a WAN on DHCP or PPPoE may change
+        address, so Dynamic DNS is suggested; and a forward address outside every virtual network needs a firewall
+        policy allowing the traffic from the External zone. A paused forward that conflicts with another cannot be
+        resumed.
       properties:
         enabled: {type: boolean}
         name: {type: string}
         pfwd_interface: {type: string, description: "`wan` (only value verified on this console; `wan2` and `both` exist in the UI)"}
         destination_ip: {type: string, description: "`any` is the only value used so far"}
         destination_ips: {type: array, items: {type: string}}
-        dst_port: {type: string, description: "External port or range, e.g. `58699` or `58690-58699`"}
-        fwd: {type: string, description: Internal IPv4 address}
-        fwd_port: {type: string, description: Internal port or range}
+        dst_port: {type: string, description: "External port or range, e.g. `58699` or `58690-58699`: the port on the WAN that internet hosts send to"}
+        fwd: {type: string, description: Internal IPv4 address of the device the gateway forwards to}
+        fwd_port: {type: string, description: Internal port or range on that device}
         proto: {type: string, enum: [tcp, udp, tcp_udp]}
-        src_limiting_enabled: {type: boolean}
-        log: {type: boolean}
+        src_limiting_enabled: {type: boolean, description: 'Restrict the forward to chosen source IPs, subnets or ranges'}
+        log: {type: boolean, description: 'Send a syslog entry to the remote syslog server when traffic matches'}
     LegacyEnvelope:
       type: object
       description: Every `/api/s/{site}` response uses this wrapper. Check `meta.rc` - errors can arrive with HTTP 200.
@@ -12442,6 +14033,15 @@ components:
             version: {type: string}
             upgradable: {type: boolean}
             uptime: {type: integer}
+            port_system_overrides:
+              type: array
+              description: 'Switches: per-port state the switch decided itself, not saved settings. Not part of `port_overrides`.'
+              items:
+                type: object
+                additionalProperties: true
+                properties:
+                  port_idx: {type: integer}
+                  stp_edge_state_auto_detected: {type: string, enum: [disabled, enabled, enabled_no_bpdu_guard], description: 'Edge state worked out by a port with `stp_edge_state: auto`'}
             port_table:
               type: array
               items:
@@ -12517,11 +14117,57 @@ components:
         mdns_enabled: {type: boolean}
         firewall_zone_id: {type: string}
         networkgroup: {type: string, examples: [LAN]}
+        enabled: {type: boolean}
+        domain_name: {type: string}
+        internet_access_enabled: {type: boolean}
+        network_isolation_enabled: {type: boolean}
+        setting_preference: {type: string, examples: [manual, auto]}
+        gateway_type: {type: string, examples: [default]}
+        auto_scale_enabled: {type: boolean}
+        dhcpguard_enabled: {type: boolean}
+        dhcpd_conflict_checking: {type: boolean}
+        dhcpd_dns_enabled: {type: boolean}
+        dhcpd_dns_1: {type: string}
+        dhcpd_dns_2: {type: string}
+        dhcpd_dns_3: {type: string}
+        dhcpd_dns_4: {type: string}
+        dhcpd_gateway_enabled: {type: boolean}
+        dhcpd_ip_1: {type: string, description: 'DHCP server address 1 (used with DHCP Guard)'}
+        dhcpd_ip_2: {type: string}
+        dhcpd_ip_3: {type: string}
+        dhcpd_ntp_enabled: {type: boolean}
+        dhcpd_boot_enabled: {type: boolean}
+        dhcpd_tftp_server: {type: string}
+        dhcpd_time_offset_enabled: {type: boolean}
+        dhcpd_unifi_controller: {type: string}
+        dhcpd_wins_enabled: {type: boolean}
+        dhcpd_wins_1: {type: string}
+        dhcpd_wins_2: {type: string}
+        dhcpd_wpad_url: {type: string}
+        dhcp_relay_enabled: {type: boolean}
+        dhcp_relay_servers: {type: array, items: {type: string}}
+        nat_outbound_ip_addresses: {type: array, items: {}}
+        ip_aliases: {type: array, items: {type: string}}
+        ipv6_aliases: {type: array, items: {type: string}}
+        lte_lan_enabled: {type: boolean}
+        ipv6_interface_type: {type: string, examples: [pd, none]}
+        ipv6_setting_preference: {type: string, examples: [auto]}
+        ipv6_client_address_assignment: {type: string, examples: [slaac]}
+        ipv6_pd_interface: {type: string, examples: [wan]}
+        ipv6_pd_prefixid: {type: string}
+        ipv6_pd_auto_prefixid_enabled: {type: boolean}
+        ipv6_pd_start: {type: string, examples: ['::2']}
+        ipv6_pd_stop: {type: string, examples: ['::7d1']}
+        ipv6_ra_enabled: {type: boolean}
+        ipv6_ra_priority: {type: string, examples: [high]}
+        dhcpdv6_dns_auto: {type: boolean}
+        dhcpdv6_allow_slaac: {type: boolean}
+        site_id: {type: string, description: 'Returned on reads; not sent on create'}
     FirewallGroup:
       type: object
       required: [name, group_type, group_members]
       properties:
-        _id: {type: string, readOnly: true}
+        _id: {type: [string, 'null'], description: 'Sent as `null` on create, as the UI does'}
         site_id: {type: string, readOnly: true}
         name: {type: string}
         description: {type: string}
@@ -12542,6 +14188,13 @@ components:
         network_ids: {type: array, items: {type: string}}
     StaticDnsRecord:
       type: object
+      description: |
+        A static DNS record on the gateway. Rules the UI applies (UI text, not verified live): TTL, priority and weight
+        each have an allowed range, and the UI recommends the default TTL; an MX or SRV value is a hostname; an SRV
+        service and protocol start with an underscore (`_ldap`, `_tcp`); a TXT value is one string or up to four lines,
+        each within a length limit and all within a total with the name, and a line containing a comma must be wrapped
+        whole in single quotes. The UI also offers a forward-domain type (all queries for a domain go to another DNS
+        server), not seen in a capture.
       additionalProperties: true
       properties:
         _id: {type: string, readOnly: true}
@@ -12551,8 +14204,8 @@ components:
         value: {type: string, description: 'Target: address, name or text'}
         ttl: {type: integer, description: 'Seconds; 0 = console default'}
         port: {type: integer, description: SRV only}
-        priority: {type: integer, description: MX and SRV}
-        weight: {type: integer, description: SRV only}
+        priority: {type: integer, description: 'MX and SRV; lower is preferred'}
+        weight: {type: integer, description: 'SRV only. The UI says lower is preferred, but in SRV (RFC 2782) a higher weight gets a larger share among records of equal priority'}
     KnownClientWrite:
       type: object
       description: Subset of the known-client record used for fixed-IP and naming changes.
@@ -12761,7 +14414,10 @@ components:
       description: |
         Switch-wide settings. Setting group `global_switch`. The Control Plane page sets *Power Port Sequencing*
         (`poe_staging_delay_msec`), *Auto STP Edge* (`auto_stp_edge_detection_enabled`) and *Link Debounce* (`link_debounce`);
-        the other fields are set elsewhere in the UI and must be sent back unchanged.
+        the Port Automations page sets *Device Identification Delay* (`port_automation_identification_wait_minutes`). The
+        other fields are set elsewhere in the UI and must be sent back unchanged. When the UI saved the delay it left out
+        `auto_stp_edge_detection_enabled` and `poe_staging_delay_msec`, and the console kept their stored values
+        (captured on 11.1.61, December 2026).
       required: [key]
       additionalProperties: true
       properties:
@@ -12771,6 +14427,15 @@ components:
         auto_stp_edge_detection_enabled: {type: boolean, description: 'The Auto STP Edge switch'}
         poe_staging_delay_msec: {type: integer, description: 'Power Port Sequencing delay between PoE ports, ms (the UI shows seconds)', examples: [200]}
         link_debounce: {type: integer, description: 'Link Debounce delay, ms', examples: [300]}
+        port_automation_identification_wait_minutes:
+          type: integer
+          minimum: 1
+          description: |
+            Device Identification Delay for port automations, in minutes: how long a newly connected device is observed
+            before its vendor is confirmed and an automation applied. Absent until first saved, and not in
+            `getGlobalSwitchSettingDefaults`, so the default is not known. Values 1 and 18 were saved from the UI; the
+            maximum is not known.
+          examples: [1]
         stp_version: {type: string, examples: [rstp]}
         flowctrl_enabled: {type: boolean}
         jumboframe_enabled: {type: boolean}
@@ -13258,18 +14923,200 @@ components:
                     txDroppedPackets: {type: number}
                     avgPoePowerW: {type: number, description: 'PoE ports only'}
                     maxPoePowerW: {type: number, description: 'PoE ports only'}
+              byNetworkGroup:
+                type: array
+                description: '`wanBySiteByDevice` with `nested(byNetworkGroup)`: one entry per WAN.'
+                items:
+                  type: object
+                  additionalProperties: true
+                  properties:
+                    networkGroup: {type: string, examples: [WAN, WAN2]}
+                    mostCommonIspName: {type: string}
+                    mostCommonIspAsn: {type: integer}
+                    uptimeS: {type: number, description: 'Seconds the WAN was up in the bucket'}
+                    rxBytes: {type: number}
+                    txBytes: {type: number}
+                    rxErrorPackets: {type: number}
+                    txErrorPackets: {type: number}
+                    rxDroppedPackets: {type: number}
+                    txDroppedPackets: {type: number}
+                    maxRxRateBps: {type: number}
+                    maxTxRateBps: {type: number}
+                    avgLatencyMs: {type: number}
+                    maxLatencyMs: {type: number}
+                    minLatencyMs: {type: number}
+                    avgUplinkLatencyMs: {type: number}
+                    maxUplinkLatencyMs: {type: number}
+                    avgAvailabilityPct: {type: number}
+                    minAvailabilityPct: {type: number}
+                    avgConnectedAvailabilityPct: {type: number, description: 'Availability counting only the time the WAN was connected'}
+    PortHistoryEvent:
+      type: object
+      description: |
+        One entry from a port history timeline. Which fields appear depends on `type`: client events carry the
+        client's `mac` and `name`; anomaly events carry `anomaly_type`; device events (`DEVICE_*`) have no `port_idx`
+        and may have `end_timestamp`. The site-wide timeline adds `source_mac` and `source_name` for the switch.
+      required: [external_id, timestamp, type]
+      properties:
+        external_id: {type: string, format: uuid}
+        timestamp: {type: integer, description: 'Epoch ms'}
+        end_timestamp: {type: integer, description: 'Epoch ms; when a device state such as offline ended'}
+        type:
+          type: string
+          description: 'Values seen so far; others are likely.'
+          examples: [CLIENT_CONNECTED, CLIENT_DISCONNECTED, DEVICE_CONNECTED, DEVICE_DISCONNECTED, CONFIG_MODIFIED, ANOMALY_STARTED, ANOMALY_ENDED, DEVICE_OFFLINE, DEVICE_UPDATED, NETWORK_OFFLINE]
+        anomaly_type: {type: string, examples: [NETWORK_LOOP_DETECTED_BY_STP]}
+        port_idx: {type: integer}
+        source_mac: {$ref: '#/components/schemas/MacAddress'}
+        source_name: {type: string, description: 'Switch name'}
+        mac: {$ref: '#/components/schemas/MacAddress'}
+        name: {type: string, description: 'Client name'}
+    PortAutomationWrite:
+      type: object
+      description: |
+        A port automation as the UI sends it (captured on 11.1.61, December 2026). The UI requires at least one vendor or
+        MAC OUI. It only offers port profiles that have an enabled port state, no MAC address filter and no client
+        authentication (802.1X), and not a profile with no native network that also blocks every tagged network. A
+        port profile that an automation uses cannot be deleted (`deletePortProfile`). These rules are UI text, not
+        verified against the console's own validation.
+      required: [name, enabled, port_profile_id, match, scope]
+      properties:
+        name: {type: string, description: 'No control characters (UI rule)', examples: [Cameras]}
+        enabled: {type: boolean, description: '`false` is Paused in the UI. A paused automation stops applying profiles; profiles it applied stay on their ports.'}
+        port_profile_id: {type: string, description: 'Port profile `_id` (from `listPortProfiles`) applied to the port'}
+        match:
+          type: object
+          description: 'What triggers the automation: the device vendor, or a custom MAC OUI.'
+          properties:
+            vendor_ids:
+              type: array
+              description: |
+                Vendor ids from the fingerprint database (`getFingerprintDatabase`, `vendor_ids`). Vendor matching needs
+                Traffic Identification (DPI); with it off only MAC OUIs match (UI text). The UI does not apply an
+                automation to a device whose vendor was identified with low confidence.
+              items: {type: integer}
+              examples: [[94, 96]]
+            mac_ouis:
+              type: array
+              description: 'First six hex digits of the MAC, lower case without separators (the UI takes `ab:cd:ef` and sends `abcdef`).'
+              items: {type: string, pattern: '^[0-9a-f]{6}$'}
+              examples: [['0a1b2c']]
+        scope:
+          type: object
+          description: |
+            Where the automation applies. Empty `switch_macs` and `device_tag_ids` means every switch. A port range is
+            offered only with switches; for a switch stack it applies to every unit (UI text).
+          properties:
+            switch_macs: {type: array, items: {$ref: '#/components/schemas/MacAddress'}}
+            device_tag_ids: {type: array, items: {type: string}, description: 'Device tag `_id` values (from `listControllerDeviceTags`)'}
+            port_range:
+              type: ['object', 'null']
+              description: 'Ports to automate on the chosen switches; `null` (or left out) is every port.'
+              properties:
+                from_port: {type: integer, minimum: 1}
+                to_port: {type: integer, minimum: 1}
+    PortAutomation:
+      description: 'A stored port automation: the write body plus the console-assigned `id` and `index`.'
+      allOf:
+        - {$ref: '#/components/schemas/PortAutomationWrite'}
+        - type: object
+          required: [id, index]
+          properties:
+            id: {type: string, description: 'The automation id (the field is `id`, not `_id`)'}
+            index: {type: integer, description: 'Match order: lower is tried first. Assigned by the console; not sent by the UI.', examples: [0]}
+      example:
+        id: 5d1e9a37-2c4b-4f86-9a0d-7e3b1c6f2a58
+        index: 0
+        name: Cameras
+        enabled: true
+        port_profile_id: 3f6a9c2e-7b1d-4e58-a0c4-9d2e6b8f1a37
+        match: {mac_ouis: [], vendor_ids: [94, 96]}
+        scope: {device_tag_ids: [], port_range: null, switch_macs: []}
+    PortProfile:
+      type: object
+      description: |
+        A switch port profile (`rest/portconf`). Fields mirror `PortOverride`; a port takes them all when its
+        override carries `portconf_id`. Values below are those seen in profiles saved from the UI. See
+        `updatePortProfile` for how `forward` and `excluded_networkconf_ids` behave.
+
+        From the UI text, not verified live: some switches tag at most 256 VLANs in total, and networks over that limit
+        are not tagged automatically on their ports (use `custom` tagging to choose them). A port automation cannot use
+        a profile that has no native network and blocks all tagged networks.
+      additionalProperties: true
+      properties:
+        _id: {type: string}
+        site_id: {type: string}
+        name: {type: string}
+        op_mode: {type: string, examples: [switch]}
+        setting_preference: {type: string, enum: [auto, manual]}
+        forward: {type: string, examples: [native, all, customize, disabled], description: 'Worked out by the console from `tagged_vlan_mgmt` (see `updatePortProfile`)'}
+        native_networkconf_id: {type: string}
+        excluded_networkconf_ids: {type: array, items: {type: string}, description: 'With `tagged_vlan_mgmt: custom`, the networks **not** tagged'}
+        tagged_vlan_mgmt: {type: string, enum: [auto, block_all, custom], description: '`auto` tags every network, `block_all` none, `custom` all but `excluded_networkconf_ids`'}
+        voice_networkconf_id: {type: string}
+        poe_mode: {type: string, examples: [auto, 'off']}
+        autoneg: {type: boolean}
+        flow_control_enabled: {type: boolean}
+        eee_enabled: {type: boolean, description: 'Energy-Efficient Ethernet'}
+        isolation: {type: boolean}
+        link_debounce_auto: {type: boolean}
+        port_keepalive_enabled: {type: boolean}
+        precision_time_protocol_enabled: {type: boolean}
+        egress_rate_limit_kbps_enabled: {type: boolean}
+        egress_rate_limit_kbps: {type: integer}
+        port_security_enabled: {type: boolean}
+        port_security_mac_address: {type: array, items: {$ref: '#/components/schemas/MacAddress'}}
+        lldpmed_enabled: {type: boolean}
+        lldpmed_notify_enabled: {type: boolean}
+        dot1x_ctrl: {type: string, examples: [force_authorized]}
+        dot1x_idle_timeout: {type: integer}
+        multicast_router_mode: {type: string, examples: [NONE]}
+        multicast_router_networkconf_ids: {type: array, items: {type: string}}
+        qos_profile:
+          type: object
+          properties:
+            qos_profile_mode: {type: string, examples: [custom]}
+            qos_policies: {type: array, items: {type: object, additionalProperties: true}}
+        stormctrl_type: {type: string, examples: [level, rate]}
+        stormctrl_bcast_enabled: {type: boolean}
+        stormctrl_bcast_level: {type: integer}
+        stormctrl_mcast_enabled: {type: boolean}
+        stormctrl_mcast_level: {type: integer}
+        stormctrl_ucast_enabled: {type: boolean}
+        stormctrl_ucast_level: {type: integer}
+        stp_port_mode: {type: boolean}
+        stp_edge_state: {type: string, enum: [auto, enabled, disabled]}
+        stp_bpdu_guard_enabled: {type: boolean}
+        stp_uplink: {type: boolean}
+        external_id: {type: string, readOnly: true}
+        speed: {type: integer, description: 'Mbps, sent when `autoneg` is false', examples: [100]}
+        full_duplex: {type: boolean}
+        link_debounce: {type: integer}
+        stormctrl_bcast_rate: {type: integer}
+        stormctrl_mcast_rate: {type: integer}
+        stormctrl_ucast_rate: {type: integer}
+        dot1x_identity_scope: {type: string, examples: [all]}
+        dot1x_identity_ulp_user_ids: {type: array, items: {type: string}}
+        dot1x_identity_ulp_user_group_ids: {type: array, items: {type: string}}
     PortOverride:
       type: object
-      description: Saved settings for one switch port, as held in a device's `port_overrides`.
+      description: |
+        Saved settings for one switch port, as held in a device's `port_overrides`. An entry takes one of two forms:
+        the full set of port settings (`setting_preference: manual`), or a port profile assignment holding only
+        `port_idx`, `name`, `poe_mode`, `setting_preference: auto` and `portconf_id`, with the profile
+        (`listPortProfiles`) supplying the rest. Rebuilding the array must keep `portconf_id` entries as they are.
       required: [port_idx]
       properties:
         port_idx: {type: integer}
         name: {type: string}
         setting_preference: {type: string, enum: [auto, manual]}
+        portconf_id: {type: string, description: 'Port profile `_id` from `listPortProfiles`. When set, the profile supplies the port settings.'}
         forward:
           type: string
-          enum: [all, customize, disabled]
-          description: '`all` = native network plus every VLAN tagged; `customize` = native plus `excluded_networkconf_ids` removed; `disabled` = port off.'
+          enum: [all, customize, disabled, native]
+          description: '`all` = native network plus every VLAN tagged; `customize` = native plus `excluded_networkconf_ids` removed; `disabled` = port off; `native` = native network only (seen with `tagged_vlan_mgmt: block_all`; meaning inferred, not verified).'
+        port_poe: {type: boolean, description: 'Seen as true on PoE ports; appears to be the port''s PoE capability echoed back by the UI (not verified)'}
+        trusted_port_mac: {type: string, description: 'Empty when captured; purpose not verified'}
         native_networkconf_id: {type: string, description: 'Untagged network (`_id` from `listNetworksLegacy` / `networkconf`). Empty when disabled. **Changing it moves the device to another VLAN.**'}
         excluded_networkconf_ids: {type: array, items: {type: string}, description: 'Tagged networks blocked on this port (with `forward` = `customize`)'}
         tagged_vlan_mgmt: {type: string, enum: [auto, block_all, custom]}
@@ -13292,13 +15139,16 @@ components:
         multicast_router_mode: {type: string, examples: [NONE]}
         multicast_router_networkconf_ids: {type: array, items: {type: string}}
         sd_wan_underlay_port: {type: boolean}
-        stormctrl_type: {type: string, examples: [rate]}
+        stormctrl_type: {type: string, examples: [rate, level], description: '`rate` uses the `_rate` fields; `level` uses the `_level` fields'}
         stormctrl_bcast_enabled: {type: boolean}
         stormctrl_bcast_rate: {type: integer, description: 'Packets per second'}
+        stormctrl_bcast_level: {type: integer, description: 'Percentage of link capacity (with `stormctrl_type: level`; unit inferred from the UI, not verified)'}
         stormctrl_mcast_enabled: {type: boolean}
         stormctrl_mcast_rate: {type: integer}
+        stormctrl_mcast_level: {type: integer}
         stormctrl_ucast_enabled: {type: boolean}
         stormctrl_ucast_rate: {type: integer}
+        stormctrl_ucast_level: {type: integer}
         stp_port_mode: {type: boolean, description: 'STP enabled on the port. **Topology-affecting.**'}
         stp_edge_state: {type: string, enum: [auto, enabled, disabled], description: 'Edge (PortFast) port'}
         stp_bpdu_guard_enabled: {type: boolean, description: 'Shut the port if it receives a BPDU (another switch plugged in)'}
@@ -13435,8 +15285,8 @@ components:
         logging: {type: boolean}
         report_flow: {type: boolean}
         schedule: {type: object, additionalProperties: true, properties: {mode: {type: string, examples: [ALWAYS]}}}
-        hits: {type: integer, description: 'Match counter reported by the gateway; 0 suggests an unused policy'}
-        last_hit: {type: [integer, 'null'], description: 'Timestamp of the last match; null if never matched'}
+        hits: {type: integer, description: 'Match counter reported by the gateway; 0 suggests an unused policy', readOnly: true}
+        last_hit: {type: [integer, 'null'], description: 'Timestamp of the last match; null if never matched', readOnly: true}
         source: {$ref: '#/components/schemas/FirewallPolicyUiEndpoint'}
         destination: {$ref: '#/components/schemas/FirewallPolicyUiEndpoint'}
     DeviceModel:
@@ -13531,16 +15381,20 @@ components:
         _id: {type: string, description: Rule id; absent on create}
         type:
           type: string
-          description: '`DNAT` is not verified (seen only in UI strings).'
+          description: |
+            `MASQUERADE` and `SNAT` translate the source of traffic leaving `out_interface`. `DNAT` translates the
+            destination of traffic arriving on `in_interface` to `ip_address` (and `port`); a DNAT rule has no
+            `out_interface`.
           enum: [MASQUERADE, SNAT, DNAT]
         description: {type: string}
         enabled: {type: boolean}
         ip_version: {type: string, enum: [IPV4, IPV6]}
         protocol: {type: string, description: 'Seen: all, tcp, tcp_udp, dccp', example: tcp_udp}
-        out_interface: {type: string, format: uuid, description: Outbound network or WAN id}
-        ip_address: {type: string, description: Translated address (SNAT), example: 203.0.113.10}
+        out_interface: {type: string, format: uuid, description: 'Outbound network or WAN id (MASQUERADE, SNAT)'}
+        in_interface: {type: string, format: uuid, description: 'Inbound network id (DNAT)'}
+        ip_address: {type: string, description: 'Translated address (SNAT, DNAT)', example: 203.0.113.10}
         port: {type: string, description: Translated port or range, example: '8080'}
-        rule_index: {type: integer}
+        rule_index: {type: integer, description: 'Unique across the rules; a duplicate is refused (HTTP 400)'}
         exclude: {type: boolean, description: Exempt matching traffic from NAT}
         logging: {type: boolean}
         is_predefined: {type: boolean}
@@ -13548,13 +15402,100 @@ components:
         setting_preference: {type: string, description: 'Seen: manual'}
         source_filter: {$ref: '#/components/schemas/NatFilter'}
         destination_filter: {$ref: '#/components/schemas/NatFilter'}
+    DhcpOption:
+      type: object
+      description: 'A custom DHCP option (`listDhcpOptions`). Captured 2026-12-08 with `type: text`; other types are offered in the UI but not captured.'
+      additionalProperties: true
+      properties:
+        _id: {type: string, description: Absent on create}
+        site_id: {type: string}
+        name: {type: string}
+        code: {type: integer, description: 'DHCP option code', examples: [224]}
+        type: {type: string, examples: [text]}
+        signed: {type: boolean}
+    RadiusUser:
+      type: object
+      description: An account on the built-in RADIUS server (`listRadiusUsers`).
+      additionalProperties: true
+      properties:
+        _id: {type: string, description: Absent on create}
+        name: {type: string}
+        x_password: {type: string, description: Always redacted in results}
+        vlan: {type: integer, description: VLAN assigned to the user}
+        tunnel_type: {type: integer, examples: [8], description: 'RFC 2868 Tunnel-Type; 8 is VLAN'}
+        tunnel_medium_type: {type: integer, examples: [6], description: 'RFC 2868 Tunnel-Medium-Type; 6 is IEEE 802'}
+        filter_ids: {type: array, items: {type: string}}
+        group_policy: {type: string, examples: [GLOBAL]}
+    MacAclRule:
+      type: object
+      description: A switch ACL rule as the UI keeps it (`listMacAclRules`, captured 2026-12-08).
+      additionalProperties: true
+      properties:
+        _id: {type: string, description: Absent on create}
+        external_id: {type: string, description: The Integration API rule `id`}
+        name: {type: string}
+        enabled: {type: boolean}
+        acl_index: {type: integer}
+        predefined: {type: boolean}
+        type: {type: string, examples: [IPV4], description: 'Only IPV4 captured'}
+        action: {type: string, examples: [ALLOW], description: 'Only ALLOW captured'}
+        ip_acl_protocol: {type: string, examples: [ALL]}
+        specific_enforcers:
+          type: array
+          description: MACs of the switches that apply the rule
+          items: {$ref: '#/components/schemas/MacAddress'}
+        traffic_source: {$ref: '#/components/schemas/MacAclTraffic'}
+        traffic_destination: {$ref: '#/components/schemas/MacAclTraffic'}
+    MacAclTraffic:
+      type: object
+      description: One side of a controller-format ACL rule.
+      additionalProperties: true
+      properties:
+        type: {type: string, examples: [NETWORK], description: 'Only NETWORK captured'}
+        network_ids: {type: array, items: {type: string}}
+        ports: {type: array, items: {}}
+        ips_or_subnets: {type: array, items: {type: string}}
+        specific_mac_addresses: {type: array, items: {$ref: '#/components/schemas/MacAddress'}}
+    WanSlaMonitor:
+      type: object
+      description: A WAN SLA monitor as created (`createWanSlaMonitor`).
+      additionalProperties: true
+      properties:
+        _id: {type: string, description: Absent on create}
+        name: {type: string}
+        monitor_health_type: {type: string, examples: [ALL]}
+        monitors:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+            properties:
+              monitor_id: {type: integer, description: Added by the console}
+              type: {type: string, examples: [DNS, icmp]}
+              target: {type: string}
+              domain: {type: string, description: 'DNS monitors: the name to resolve'}
+              interval: {type: integer, description: Seconds}
+              time_period: {type: integer, description: Seconds}
+              alert:
+                type: object
+                properties:
+                  threshold_policy: {type: string, examples: [all]}
+                  loss_threshold: {type: integer, description: Percent}
+                  latency_threshold: {type: integer, description: Milliseconds}
+                  jitter_threshold: {type: integer, description: Milliseconds}
     NatFilter:
       type: object
       description: Source or destination match of a NAT rule.
       additionalProperties: true
       properties:
-        filter_type: {type: string, enum: [NONE, ADDRESS_AND_PORT, IID_AND_PORT]}
-        address: {type: string, description: Address or CIDR, example: 192.0.2.0/24}
+        filter_type: {type: string, enum: [NONE, ADDRESS_AND_PORT, IID_AND_PORT, NETWORK_CONF]}
+        address:
+          type: string
+          description: >-
+            An address, or a subnet. A single host with a prefix length (`192.0.2.1/32`) was refused with HTTP 400
+            "Invalid IP Address, Subnet or Range" (live, 11.1.61, 2026-12-08).
+          example: 192.0.2.0/24
+        network_conf_id: {type: string, format: uuid, description: 'NETWORK_CONF: the network whose subnet is matched'}
         address_matching_type: {type: string, description: 'Seen: SPECIFIC'}
         iid: {type: string, description: IPv6 interface identifier (IID_AND_PORT), example: '::10'}
         port: {type: string, example: '443'}
@@ -13598,6 +15539,588 @@ components:
         ap_stats:
           - {device_mac: '00:00:5e:00:53:01', device_name: AP Living Room, session_time_seconds: 86873}
           - {device_mac: '00:00:5e:00:53:02', device_name: AP Office, session_time_seconds: 159}
+    LanDefaults:
+      type: object
+      description: 'Defaults for a new network, in `networkconf` format (captured 2026-12-02).'
+      properties:
+        purpose: {type: string, examples: [corporate]}
+        networkgroup: {type: string, examples: [LAN]}
+        setting_preference: {type: string, examples: [auto]}
+        auto_scale_enabled: {type: boolean}
+        is_nat: {type: boolean}
+        mdns_enabled: {type: boolean}
+        igmp_snooping: {type: boolean}
+        upnp_lan_enabled: {type: boolean}
+        lte_lan_enabled: {type: boolean}
+        domain_name: {type: string}
+        dhcpd_enabled: {type: boolean}
+        dhcpd_leasetime: {type: integer, description: Seconds, examples: [86400]}
+        dhcpd_conflict_checking: {type: boolean}
+        dhcpd_dns_enabled: {type: boolean}
+        dhcpd_gateway_enabled: {type: boolean}
+        dhcpd_ntp_enabled: {type: boolean}
+        dhcpd_boot_enabled: {type: boolean}
+        dhcpd_tftp_server: {type: string}
+        dhcpd_time_offset_enabled: {type: boolean}
+        dhcpd_unifi_controller: {type: string}
+        dhcpd_wins_enabled: {type: boolean}
+        dhcpd_wpad_url: {type: string}
+        dhcp_relay_enabled: {type: boolean}
+        dhcpguard_enabled: {type: boolean}
+        dhcpdv6_enabled: {type: boolean}
+        dhcpdv6_dns_auto: {type: boolean}
+        dhcpdv6_leasetime: {type: integer, description: Seconds}
+        ipv6_interface_type: {type: string, examples: [none]}
+        ipv6_setting_preference: {type: string, examples: [auto]}
+        ipv6_client_address_assignment: {type: string, examples: [slaac]}
+        ipv6_pd_interface: {type: string, examples: [wan]}
+        ipv6_pd_start: {type: string, examples: ['::2']}
+        ipv6_pd_stop: {type: string, examples: ['::7d1']}
+        ipv6_ra_enabled: {type: boolean}
+        ipv6_ra_preferred_lifetime: {type: string, description: 'Seconds, sent as a string', examples: ['14400']}
+        ipv6_ra_priority: {type: string, examples: [high]}
+    FingerprintDatabase:
+      type: object
+      description: 'Fingerprint lookup tables. Every map is keyed by the numeric ID as a string.'
+      properties:
+        dev_ids:
+          type: object
+          description: 'Device models, keyed by `dev_id`.'
+          additionalProperties:
+            type: object
+            properties:
+              name: {type: string, examples: [Sony Xperia Series]}
+              dev_type_id: {type: string}
+              family_id: {type: string}
+              vendor_id: {type: string}
+              os_class_id: {type: string}
+              os_name_id: {type: string}
+              ctag_id: {type: string, description: 'Only in table `0`'}
+              fb_id: {type: string, description: 'Only in table `0`; meaning not known'}
+              tm_id: {type: string, description: 'Only in table `0`; meaning not known'}
+        dev_type_ids: {type: object, additionalProperties: {type: string}, description: 'Device types (for example `Printer`), keyed by ID.'}
+        family_ids: {type: object, additionalProperties: {type: string}, description: 'Device families, keyed by ID.'}
+        vendor_ids: {type: object, additionalProperties: {type: string}, description: 'Vendors, keyed by ID.'}
+        os_class_ids: {type: object, additionalProperties: {type: string}, description: 'OS classes, keyed by ID.'}
+        os_name_ids: {type: object, additionalProperties: {type: string}, description: 'OS names, keyed by ID.'}
+        ctag_ids: {type: object, additionalProperties: {type: string}, description: 'UniFi product lines (`network`, `protect`, `access` and so on); only in table `0`.'}
+    SiteSettingRecord:
+      type: object
+      description: |
+        One site setting group. Every group has `_id` and `key`; the other fields depend on the key (see the `Setting*`
+        schemas for the groups captured in detail). Captured 2026-12-05: 47 keys on a single-site Cloud Key, including
+        `mgmt`, `ips`, `ips_suppression`, `dpi`, `ntp`, `snmp`, `rsyslogd`, `radius`, `teleport`, `ssl_inspection`, `doh`,
+        `netflow`, `usg`, `ugw`, `global_nat`, `global_switch`, `global_network`, `mdns`, `igmp_snooping`, `connectivity`,
+        `country`, `locale`, `openvpn`, `ipsec`, `magic_site_to_site_vpn`, `guest_access`, `radio_ai`, `test_and_commit`,
+        `device_supervision` and the `super_*` controller groups.
+      additionalProperties: true
+      required: [_id, key]
+      properties:
+        _id: {type: string}
+        key: {type: string, examples: [mgmt, ips, ntp, global_switch]}
+    WlanConfLegacy:
+      type: object
+      description: |
+        One SSID in the controller `wlanconf` format (captured 2026-12-05, about 80 keys; only the commonly used ones are
+        listed). `x_passphrase` and `x_iapp_key` are secrets and are redacted by this server.
+      additionalProperties: true
+      properties:
+        _id: {type: string}
+        site_id: {type: string}
+        external_id: {type: string, description: 'The Integration API WiFi broadcast id'}
+        legacy_id: {type: string}
+        short_id: {type: integer}
+        name: {type: string}
+        enabled: {type: boolean}
+        is_guest: {type: boolean}
+        hide_ssid: {type: boolean}
+        security: {type: string, examples: [open, wpapsk]}
+        wpa_mode: {type: string, examples: [wpa2]}
+        wpa_enc: {type: string, examples: [ccmp]}
+        wpa3_support: {type: boolean}
+        wpa3_transition: {type: boolean}
+        pmf_mode: {type: string, examples: [optional]}
+        x_passphrase: {type: string, description: 'Secret; redacted'}
+        x_iapp_key: {type: string, description: 'Secret; redacted'}
+        networkconf_id: {type: string, description: 'The network (`networkconf` `_id`) clients join'}
+        usergroup_id: {type: string, description: 'Bandwidth profile (`listBandwidthProfiles` `_id`)'}
+        radiusprofile_id: {type: string, description: '`listRadiusProfilesLegacy` `_id`'}
+        ap_group_mode: {type: string, examples: [all]}
+        ap_group_ids: {type: array, items: {type: string}}
+        wlan_band: {type: string, examples: [5g]}
+        wlan_bands: {type: array, items: {type: string, examples: [2g, 5g, 6g]}}
+        l2_isolation: {type: boolean}
+        mac_filter_enabled: {type: boolean}
+        mac_filter_policy: {type: string, examples: [allow]}
+        mac_filter_list: {type: array, items: {type: string}}
+        fast_roaming_enabled: {type: boolean}
+        bss_transition: {type: boolean}
+        mlo_enabled: {type: boolean}
+        minrate_ng_enabled: {type: boolean}
+        minrate_ng_data_rate_kbps: {type: integer}
+        minrate_na_enabled: {type: boolean}
+        minrate_na_data_rate_kbps: {type: integer}
+        dtim_mode: {type: string, examples: [default]}
+        schedule_enabled: {type: boolean}
+        schedule_with_duration: {type: array, items: {type: object, additionalProperties: true}}
+        private_preshared_keys_enabled: {type: boolean}
+        private_preshared_keys: {type: array, items: {type: object, additionalProperties: true}}
+    BandwidthProfile:
+      type: object
+      description: 'A bandwidth profile (`usergroup`). Captured 2026-12-05: only the built-in default exists.'
+      properties:
+        _id: {type: string, description: 'The `usergroup_id` on known clients and SSIDs'}
+        site_id: {type: string}
+        name: {type: string, examples: [Bandwidth Default User Group (Unlimited)]}
+        qos_rate_max_down: {type: integer, description: 'kbps; `-1` means unlimited'}
+        qos_rate_max_up: {type: integer, description: 'kbps; `-1` means unlimited'}
+        attr_hidden_id: {type: string, examples: [Default]}
+        attr_no_delete: {type: boolean}
+    RadiusProfileLegacy:
+      type: object
+      description: 'A RADIUS profile. Captured 2026-12-05: only the built-in `Default RADIUS`, which uses the gateway''s own RADIUS server.'
+      additionalProperties: true
+      properties:
+        _id: {type: string}
+        external_id: {type: string}
+        site_id: {type: string}
+        name: {type: string}
+        attr_hidden_id: {type: string, examples: [Default]}
+        attr_no_delete: {type: boolean}
+        use_usg_auth_server: {type: boolean, description: 'Use the gateway''s built-in RADIUS server'}
+        accounting_enabled: {type: boolean}
+        interim_update_enabled: {type: boolean}
+        interim_update_interval: {type: integer, description: Seconds}
+        tls_enabled: {type: boolean}
+        vlan_enabled: {type: boolean}
+        vlan_wlan_mode: {type: string, examples: [disabled]}
+        auth_servers: {type: array, items: {$ref: '#/components/schemas/RadiusServerLegacy'}}
+        acct_servers: {type: array, items: {$ref: '#/components/schemas/RadiusServerLegacy'}}
+    RadiusServerLegacy:
+      type: object
+      description: 'Only `port` and `x_secret` were present when captured (built-in server); an external server presumably adds an address field (not captured).'
+      additionalProperties: true
+      properties:
+        port: {type: integer, examples: [1812]}
+        x_secret: {type: string, description: 'Shared secret; redacted'}
+    ScheduledTask:
+      type: object
+      properties:
+        _id: {type: string}
+        site_id: {type: string}
+        name: {type: string, examples: [Weekly Auto-Update]}
+        action: {type: string, description: 'Captured values: `upgrade` (device firmware) and `radio-ai`', examples: [upgrade, radio-ai]}
+        cron_expr: {type: string, examples: ['0 2 * * 2']}
+        timezone: {type: string, description: 'Missing on the `upgrade` task when captured', examples: [Europe/London]}
+        execute_only_once: {type: boolean}
+        upgrade_targets:
+          type: array
+          description: '`upgrade` tasks only: the devices to update'
+          items: {type: object, properties: {mac: {type: string, examples: ['00:11:22:33:44:55']}}}
+    CurrentChannels:
+      type: object
+      description: |
+        Channels allowed in the site's country. Each `channels_*` key is a list of channel numbers for one band and
+        width or placement: `ng` = 2.4 GHz, `na` = 5 GHz, `6e` = 6 GHz, `ad` and `ad_ext` = 60 GHz, `ah` = sub-1 GHz.
+        Suffixes are the channel width (`_40`, `_80`, `_160`, `_240`, `_320`), `_dfs`, `_psc` (6 GHz preferred scanning
+        channels), `_indoor` and `_outdoor`. 60 GHz lists contain half channels such as `4.5`.
+      additionalProperties: {type: array, items: {type: number}}
+      properties:
+        key: {type: string, examples: [GB]}
+        name: {type: string, examples: [United Kingdom]}
+        code: {type: string, description: 'ISO 3166 numeric country code', examples: ['826']}
+        hints: {type: array, items: {}}
+        channels_ng: {type: array, items: {type: number}}
+        channels_na: {type: array, items: {type: number}}
+        channels_na_dfs: {type: array, items: {type: number}}
+        channels_6e: {type: array, items: {type: number}}
+        channels_6e_psc: {type: array, items: {type: number}}
+        afc:
+          type: object
+          description: '6 GHz channels cleared by Automated Frequency Coordination, by width. Empty when captured.'
+          additionalProperties: {type: array, items: {type: number}}
+    SiteWarnings:
+      type: object
+      properties:
+        has_upgradable_devices: {type: boolean}
+        firmware_last_changed: {type: integer, description: Epoch seconds}
+        last_firmware_update_query: {type: integer, description: Epoch seconds}
+        last_firmware_update_query_status: {type: string, examples: [ok]}
+        unsupported_device_count: {type: integer}
+        eol_device_count: {type: integer}
+        lts_device_count: {type: integer}
+        controller_low_disk_space: {type: boolean}
+        request_analytics_approvement: {type: boolean}
+        lte_subscription_past_due_for: {type: array, items: {}}
+        lte_subscription_canceled_for: {type: array, items: {}}
+        lte_subscription_check_required_for: {type: array, items: {}}
+    ZoneMatrixRow:
+      type: object
+      description: 'One source zone and its cell for every destination zone (captured 2026-12-05: 8 zones, so 8 rows of 8 cells).'
+      properties:
+        _id: {type: string, description: 'Source zone id'}
+        name: {type: string, examples: [Internal]}
+        zone_key: {type: string, examples: [internal]}
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              _id: {type: string, description: 'Destination zone id'}
+              policy_count: {type: integer, description: 'Policies from the source zone to this destination zone'}
+              action: {type: ['string', 'null'], description: '`null` in every cell captured; non-null values not seen'}
+    SyslogSettings:
+      type: object
+      properties:
+        senderSettings:
+          type: object
+          properties:
+            mode: {type: string, description: 'Captured value: `external`. The off value was not captured.', examples: [external]}
+            serverAddress: {type: string, examples: [192.0.2.10]}
+            serverPort: {type: integer, examples: [514]}
+            includeCefLog: {type: boolean}
+        runnableSettings:
+          type: object
+          properties:
+            unifiOS:
+              type: array
+              items:
+                type: object
+                properties:
+                  category: {type: string, examples: [system, updates, admins, backups, users]}
+                  enabled: {type: boolean}
+    FirmwareRelease:
+      type: object
+      properties:
+        id: {type: string}
+        channel: {type: string, examples: [release]}
+        platform: {type: string, examples: [UCKP]}
+        product: {type: string, examples: [unifi-cloudkey]}
+        version: {type: string, examples: [v6.0.19+7ffc2e2]}
+        version_major: {type: integer}
+        version_minor: {type: integer}
+        version_patch: {type: integer}
+        version_build: {type: string}
+        file_size: {type: integer, description: Bytes}
+        md5: {type: string}
+        sha256_checksum: {type: string}
+        created: {type: string, format: date-time}
+        updated: {type: string, format: date-time}
+        tags: {type: object, additionalProperties: {type: string}}
+        _links: {type: object, additionalProperties: true, description: '`self`, `data` (the download) and `upload` links on fw-update.ui.com'}
+        cachedAt: {type: integer, description: Epoch milliseconds}
+        timestamp: {type: integer, description: Epoch milliseconds}
+    AlarmManifest:
+      type: object
+      description: |
+        Everything the alarm editor can offer. Each trigger and action may carry `options_schema`, a JSON Schema (draft-07,
+        with `ui:*` hints) for its options; `scope` is the JSON Schema for a rule's scope. Captured 2026-12-05: five trigger
+        categories (Monitoring, Internet, Power, Security, System) and three action categories (Notify, Webhook, Power).
+      properties:
+        trigger_categories:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string, examples: ['network:monitoring']}
+              title: {type: string}
+              image: {type: object, additionalProperties: true}
+              triggers:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: string, examples: ['network:client_disconnected']}
+                    title: {type: string}
+                    options_schema: {type: object, additionalProperties: true}
+                    attributes: {type: object, properties: {without_scope: {type: boolean}, type: {type: ['string', 'null'], examples: [VPN, Admin, Devices, Network, WiFi]}}}
+                    required_scope_types: {type: array, items: {type: string, examples: [site_id, ui_device_id, client_device_id]}}
+                    is_matched_externally: {type: boolean}
+        action_categories:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string, examples: ['network:notify', 'network:webhook']}
+              title: {type: string}
+              image: {type: object, additionalProperties: true}
+              conflicts: {type: object, additionalProperties: true}
+              requires: {type: object, additionalProperties: true}
+              actions:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: string, examples: ['network:webhook.slack']}
+                    title: {type: string}
+                    image: {type: object, additionalProperties: true}
+                    options_schema: {type: object, additionalProperties: true}
+        scope: {type: object, additionalProperties: true}
+        config: {type: object, properties: {reset_url: {type: string}}}
+    ControllerSchedule:
+      type: object
+      description: |
+        Schedule shape shared by controller v2 objects (app blocks, traffic policy objects, QoS rules). Fields by `mode`:
+        `ALWAYS` has none; `EVERY_DAY` has `time_range_start` and `time_range_end`; `EVERY_WEEK` has `repeat_on_days` and
+        `time_all_day`, plus the time range when not all day; `ONE_TIME_ONLY` has `date` and the time range; `CUSTOM` has
+        `date_start`, `date_end`, `repeat_on_days`, `time_all_day` and the time range when not all day. Times are 24-hour
+        `HH:MM`, dates `YYYY-MM-DD`.
+      properties:
+        mode: {type: string, enum: [ALWAYS, EVERY_DAY, EVERY_WEEK, ONE_TIME_ONLY, CUSTOM]}
+        time_range_start: {type: string, examples: ['18:00']}
+        time_range_end: {type: string, examples: ['07:00']}
+        time_all_day: {type: boolean}
+        repeat_on_days: {type: array, items: {type: string, enum: [mon, tue, wed, thu, fri, sat, sun]}}
+        date: {type: string, format: date}
+        date_start: {type: string, format: date}
+        date_end: {type: string, format: date}
+    TrafficMatcher:
+      type: object
+      description: 'An app, domain, IP address or region matcher in a traffic policy object.'
+      properties:
+        enabled: {type: boolean}
+        values: {type: array, items: {}, description: 'Application ids, domains, IP addresses or region codes, by matcher'}
+    TrafficLimit:
+      type: object
+      properties:
+        enabled: {type: boolean}
+        limit: {type: integer, description: 'kbit/s (the UI''s 10 Mbps default is stored as 10000)', examples: [10000]}
+        burst: {type: string, enum: [DISABLED, SHORT, LONG]}
+    TrafficPolicyObject:
+      type: object
+      description: |
+        A traffic policy object (*Traffic Management* in the UI), as sent on create and update and as stored. From UI captures
+        (batch 6 and 2026-10-18); the console had none when the responses were last checked. Create sends no `id`; update
+        sends the whole object with `id`.
+      additionalProperties: true
+      properties:
+        id: {type: string, description: 'Absent on create'}
+        name: {type: string}
+        enabled: {type: boolean}
+        target_type: {type: string, description: 'Captured values: `NETWORKS` and `CLIENTS`. An object with another type can be renamed or switched on and off by `unifi_console_traffic_object`, which leaves its targets untouched.', examples: [NETWORKS, CLIENTS]}
+        targets:
+          type: array
+          items:
+            type: object
+            properties:
+              type: {type: string, description: '`NETWORK_ID` with `NETWORKS`, `MAC` with `CLIENTS`', examples: [NETWORK_ID, MAC]}
+              value: {type: string}
+        qos:
+          type: object
+          properties:
+            enabled: {type: boolean}
+            mode: {type: string, enum: [LIMIT, PRIORITIZE]}
+            all_traffic: {type: boolean}
+            apps: {$ref: '#/components/schemas/TrafficMatcher'}
+            domains: {$ref: '#/components/schemas/TrafficMatcher'}
+            ip_addresses: {$ref: '#/components/schemas/TrafficMatcher'}
+            regions: {$ref: '#/components/schemas/TrafficMatcher'}
+            download_limit: {$ref: '#/components/schemas/TrafficLimit'}
+            upload_limit: {$ref: '#/components/schemas/TrafficLimit'}
+            schedule: {$ref: '#/components/schemas/ControllerSchedule'}
+        secure:
+          type: object
+          properties:
+            enabled: {type: boolean, description: 'Block internet access for the targets'}
+            internet:
+              type: object
+              properties:
+                mode: {type: string, description: 'Captured value: `BLOCKLIST`', examples: [BLOCKLIST]}
+                everything: {type: boolean}
+                apps: {$ref: '#/components/schemas/TrafficMatcher'}
+                domains: {$ref: '#/components/schemas/TrafficMatcher'}
+                ip_addresses: {$ref: '#/components/schemas/TrafficMatcher'}
+                regions: {$ref: '#/components/schemas/TrafficMatcher'}
+                schedule: {$ref: '#/components/schemas/ControllerSchedule'}
+            local: {type: object, additionalProperties: true, description: 'Present in the UI; its meaning on its own was not isolated'}
+        route:
+          type: object
+          properties:
+            enabled: {type: boolean}
+            all_traffic: {type: boolean}
+            kill_switch: {type: boolean}
+            network_id: {type: string, description: 'The WAN or VPN client network the matching traffic leaves by'}
+            apps: {$ref: '#/components/schemas/TrafficMatcher'}
+            domains: {$ref: '#/components/schemas/TrafficMatcher'}
+            ip_addresses: {$ref: '#/components/schemas/TrafficMatcher'}
+            regions: {$ref: '#/components/schemas/TrafficMatcher'}
+    QosRule:
+      type: object
+      description: |
+        A QoS rule (the dashboard QoS widget), as sent on create and update and as stored (captured 2026-10-18). Create
+        sends no `_id` or `index`; update sends the whole rule with both. A `PRIORITIZE` rule has no limits and both bursts
+        `OFF`. Only `CLIENT` sources, `APP` destinations and the `ALWAYS` schedule were captured.
+
+        From the UI text, not verified live: `PRIORITIZE` gives the matched traffic priority and `LIMIT` caps its
+        bandwidth. With a network as the source, every device on it shares the one limit. Destinations can also be an
+        IP, a domain or a region. Only route-based IPsec site-to-site VPNs can be the interface. The UI refuses a limit
+        above a stated number of Gbps.
+      additionalProperties: true
+      properties:
+        _id: {type: string, description: 'Absent on create'}
+        index: {type: integer, description: 'Absent on create'}
+        name: {type: string}
+        enabled: {type: boolean}
+        wan_or_vpn_network: {type: string, description: 'The WAN or VPN network the rule applies to'}
+        objective: {type: string, enum: [LIMIT, PRIORITIZE]}
+        download_limit_kbps: {type: integer, maximum: 10000000, description: 'kbit/s; `LIMIT` only'}
+        upload_limit_kbps: {type: integer, maximum: 10000000, description: 'kbit/s; `LIMIT` only'}
+        download_burst: {type: string, enum: ['OFF', SHORT, LONG], description: 'The UI: short bursts improve user experience, long bursts improve speed-test results (UI text, not verified live)'}
+        upload_burst: {type: string, enum: ['OFF', SHORT, LONG], description: 'As `download_burst`'}
+        schedule: {$ref: '#/components/schemas/ControllerSchedule'}
+        source:
+          type: object
+          additionalProperties: true
+          properties:
+            matching_target: {type: string, examples: [CLIENT]}
+            client_macs: {type: array, items: {type: string}}
+        destination:
+          type: object
+          additionalProperties: true
+          properties:
+            matching_target: {type: string, examples: [APP]}
+            port_matching_type: {type: string, examples: [ANY]}
+            app_ids: {type: array, items: {type: integer}}
+    FirewallAppBlock:
+      type: object
+      description: |
+        One Simple App Blocking entry (captured 2026-10-18). Every write sends the complete collection: an entry without
+        `_id` is created, one with its `_id` is updated and one left out is deleted. `type` says which of `client_macs` or
+        `network_ids` applies and `target_type` which of `app_ids` or `app_category_ids`; the UI sends all four lists on
+        every entry, and `unifi_console_app_block` sends `[]` for the two that do not apply. The console generates a
+        `simple_app_block` firewall policy per entry.
+      additionalProperties: true
+      properties:
+        _id: {type: string, description: 'Absent for a new entry'}
+        name: {type: string}
+        type: {type: string, enum: [DEVICE, NETWORK]}
+        target_type: {type: string, enum: [APP_ID, APP_CATEGORY]}
+        app_ids: {type: array, items: {type: integer}}
+        app_category_ids: {type: array, items: {type: integer}}
+        client_macs: {type: array, items: {type: string}}
+        network_ids: {type: array, items: {type: string}}
+        schedule: {$ref: '#/components/schemas/ControllerSchedule'}
+    RouteTableEntry:
+      type: object
+      description: One route in the gateway's routing table (`listRoutes`, UI captures on 11.1.61, December 2026).
+      additionalProperties: true
+      required: [destination, nexthops, origin, type]
+      properties:
+        destination: {type: string, description: 'IPv4 or IPv6 prefix', examples: [10.55.1.0/24, '::/0']}
+        type: {type: string, description: 'Values seen; others are likely', examples: [unicast, blackhole]}
+        origin:
+          type: string
+          description: '`Kernel` connected network, `DHCP` or `RA` learned on a WAN, `Static` an enabled static route, `PBR` a policy-based routing table. Values seen; others (BGP, OSPF) are likely.'
+          examples: [Kernel, DHCP, RA, Static, PBR]
+        scope: {type: integer, description: 'Linux route scope: 253 for a directly connected network, 0 otherwise', examples: [0, 253]}
+        distance: {type: integer, description: 'Route preference, lower wins: 1 for the static route seen (its metric), 200 DHCP, 256 kernel IPv6, 512 RA. Absent on connected IPv4 networks.', examples: [1, 200, 256, 512]}
+        table:
+          type: [integer, string]
+          description: 'Present when the route is not in the main table: a number (251 for the PBR blackhole) or a WAN network id'
+          examples: [251]
+        nexthops:
+          type: array
+          items:
+            type: object
+            properties:
+              interface: {type: string, description: 'Network id (`listNetworkConfig`); absent on a blackhole'}
+              gateway: {type: string, description: 'Next-hop address, when there is one', examples: ['fe80::1']}
+              in_use: {type: boolean}
+              weight: {type: integer, examples: [1]}
+      example:
+        destination: 10.55.1.0/24
+        distance: 1
+        nexthops: [{in_use: true, interface: e4c2b208-d69f-48fc-b264-564f51e9cc1a, weight: 1}]
+        origin: Static
+        scope: 0
+        type: unicast
+    StaticRoute:
+      type: object
+      description: |
+        A static route on the gateway (`rest/routing`), as captured from the UI on 11.1.61. `static-route_type` decides
+        which of `static-route_nexthop` and `static-route_interface` applies; the other may still be stored from an
+        earlier type.
+
+        Rules the UI applies (UI text, not verified live against the console's own checks):
+        - The next hop and the destination must be the same IP version.
+        - The destination must not overlap a network's subnet, and a network's subnet must not overlap a route's
+          destination.
+        - No two routes may share destination, type and metric. The metric ranks this route against other matching
+          routes; lower wins. No metric field has been seen in a capture.
+        - Only route-based IPsec site-to-site VPNs can be an interface.
+        - Each gateway holds a maximum number of static routes; the UI names the cap when it is reached.
+      additionalProperties: true
+      properties:
+        _id: {type: string, readOnly: true}
+        site_id: {type: string, readOnly: true}
+        external_id: {type: string, readOnly: true}
+        name: {type: string}
+        enabled: {type: boolean}
+        type: {type: string, enum: [static-route]}
+        static-route_type: {type: string, enum: [nexthop-route, interface-route, blackhole]}
+        static-route_network: {type: string, description: 'Destination subnet in CIDR form', examples: [198.51.100.0/24]}
+        static-route_nexthop: {type: string, description: 'Next-hop address, with `nexthop-route`', examples: [192.0.2.20]}
+        static-route_interface: {type: string, description: 'Network `_id` (WAN or VPN) the route leaves through, with `interface-route`'}
+        gateway_type: {type: string, examples: [default]}
+        gateway_device: {type: string, description: 'MAC address of the gateway that holds the route', examples: ['00:11:22:33:44:55']}
+        managed_by: {type: string, examples: [user], readOnly: true}
+    TrafficRoute:
+      type: object
+      description: |
+        A policy-based route (`v2 trafficroutes`, Settings › Routing › Policy-Based Routing), as captured from the UI on
+        11.1.61. Selected clients or networks (`target_devices`) send matching traffic (`matching_target`) out through
+        `network_id`, a WAN or VPN client network.
+
+        Rules the UI applies (UI text, not verified live):
+        - Only route-based IPsec site-to-site VPNs can be the interface, and only once a Tunnel IP is set on them.
+        - With a local network as the interface, the next hop must be in that network's subnet; some options are then
+          unavailable.
+        - Each interface has a limited number of routing tables, shared with VPNs: with many VPNs the UI refuses more
+          policy-based routes for an interface, or more WANs.
+      additionalProperties: true
+      properties:
+        _id: {type: string}
+        description: {type: string, description: 'The route''s name in the UI'}
+        enabled: {type: boolean}
+        network_id: {type: string, description: 'WAN or VPN client network `_id` the traffic leaves through'}
+        next_hop: {type: string, description: 'Empty in every capture. With a local network as the interface the UI requires an address in that network''s subnet (UI text, not verified live)'}
+        kill_switch_enabled: {type: boolean, description: 'Drop matching traffic while `network_id` is down instead of using the normal route. The UI: stops the selected devices reaching the internet while the interface or VPN is unavailable'}
+        matching_target: {type: string, enum: [INTERNET, DOMAIN, REGION, IP], description: '`INTERNET` matches all internet traffic; the others use `domains`, `regions` or `ip_addresses` and `ip_ranges`'}
+        target_devices:
+          type: array
+          items:
+            type: object
+            required: [type]
+            properties:
+              type: {type: string, enum: [ALL_CLIENTS, NETWORK, CLIENT]}
+              network_id: {type: string, description: 'With `NETWORK`'}
+              client_mac: {type: string, description: 'With `CLIENT`', examples: ['00:11:22:33:44:55']}
+        domains:
+          type: array
+          items:
+            type: object
+            properties:
+              domain: {type: string, examples: [example.com]}
+              ports: {type: array, items: {type: integer}}
+              port_ranges: {type: array, items: {type: object, additionalProperties: true}}
+        regions: {type: array, items: {type: string, description: 'Two-letter country code', examples: [GB]}}
+        ip_addresses:
+          type: array
+          items:
+            type: object
+            properties:
+              ip_or_subnet: {type: string, examples: [192.0.2.10, 198.51.100.0/24]}
+              ip_version: {type: string, enum: [v4, v6]}
+              ports: {type: array, items: {type: integer}}
+              port_ranges: {type: array, items: {type: object, additionalProperties: true}}
+        ip_ranges:
+          type: array
+          items:
+            type: object
+            properties:
+              ip_start: {type: string}
+              ip_stop: {type: string}
+              ip_version: {type: string, enum: [v4, v6]}
     WlanDefaults:
       type: object
       description: |

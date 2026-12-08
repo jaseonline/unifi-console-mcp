@@ -13,8 +13,8 @@ double-click and a settings form, with no JSON editing and no environment variab
 - **Local only.** It talks to your console's address and nowhere else.
 - **Settings form.** Everything configurable is a `user_config` field. Passwords and the API key are marked `sensitive`,
   so the host keeps them in the operating system's secure storage, not in a plain config file.
-- **Read-only by default.** `Allow configuration changes` is off. Turning it on still requires a listed entity,
-  a preview, and an explicit confirm for each change.
+- **Writes on, behind a preview.** Configuration changes are allowed unless `Read-only mode` is on, and
+  `Entities switched off` blocks individual entities. Every change still needs a preview and an explicit confirm.
 
 ## Install
 

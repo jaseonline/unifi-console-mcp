@@ -86,6 +86,13 @@ def test_every_write_is_blocked_unless_allowlisted(registry):
             assert op.access == "blocked", op.operation_id
 
 
+def test_port_automations_are_readable_but_their_writes_are_blocked(registry):
+    assert registry.get("listPortAutomations").access == "read"
+    assert registry.get("listControllerDeviceTags").access == "read"
+    for op_id in ("createPortAutomation", "updatePortAutomation", "deletePortAutomation"):
+        assert registry.get(op_id).access == "blocked", op_id
+
+
 def test_build_path_defaults_site_and_quotes(registry):
     op = registry.get("getDeviceDetail")
     assert (

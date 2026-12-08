@@ -19,16 +19,22 @@ afterwards); see [verified behaviours](verified-behaviours.md) for what was foun
 | `unifi_console_device` (`device`) | UniFi devices (access points, switches, gateway) | A to C | Locate, restart, disable, enable, update (name, LED, SNMP, STP priority; management network and IP are tier C), adopt and remove. Changed fields only. Restart of a switch or the gateway, disable and remove are tier C; remove also needs `acknowledge_removal`. The device running the console is refused. No firmware updates. |
 | `unifi_console_doh` (`doh`) | DNS over HTTPS mode and resolvers | C | DNS probe before and after, with automatic restore. Off, Auto, Predefined and Custom. |
 | `unifi_console_firewall_policy` (`firewall_policy`) | Custom zone-based firewall policies: create, edit, enable/disable, reorder, delete | C | New policies start disabled; automatic restore on DNS failure. |
-| `unifi_console_switch_port` (`switch_port`) | One port of one switch per call | C | Lock-out guard with automatic restore. |
+| `unifi_console_switch_port` (`switch_port`) | One port of one switch per call | C | Lock-out guard with automatic restore. On a port that uses a port profile only the name and PoE mode change; storm-control rates are refused on a port set by level. |
 | `unifi_console_wifi` (`wifi`) | SSIDs | C | Passphrases from `UNIFI_WIFI_<NAME>`; warns when clients would disconnect. |
 | `unifi_console_network` (`network`) | Networks / VLANs, DHCP, DNS servers | C | WAN networks are refused (use the WAN tool). |
 | `unifi_console_wan` (`wan`) | WAN network settings (update only) | C | Gateway re-provision guard, internet probe, automatic restore. |
 | `unifi_console_syslog` (`syslog`) | Syslog debug and content flags | B | |
 | `unifi_console_data_retention` (`data_retention`) | Data retention (manual mode) | B | The settings object holds an API key that is redacted everywhere. |
 | `unifi_console_logging_levels` (`logging_levels`) | Per-service debug levels | B | The console has no read for this, so `verified` is null; rollback is the defaults. |
+| `unifi_console_port_profile` (`port_profile`) | Switch port profiles: create, edit, rename, delete | A, or C while ports use it | Native and tagged networks, PoE, speed and duplex, storm control, STP. Never sends `forward`: the console works it out from the tagging, and the read-back checks it. The preview lists the ports that change and the port automations that name the profile; delete is refused while a port or a port automation uses it. Assigning a profile to a port is not done here. |
+| `unifi_console_static_route` (`static_route`) | Static routes: next hop, interface (WAN or VPN) or blackhole | C | New routes start disabled. Default routes and blackhole routes over a local network are refused; overlaps and unreachable next hops are warned about. |
+| `unifi_console_traffic_route` (`traffic_route`) | Policy-based routes: send all internet traffic, domains, regions or IPs from chosen clients or networks through a WAN or VPN | C | New routes start disabled. Warns when the kill switch would cut every client off while the link is down. Updates send the whole route. |
+| `unifi_console_nat_rule` (`nat_rule`) | Custom NAT rules: masquerade or source NAT of outgoing traffic, destination NAT of incoming traffic, with source and destination filters (address, port, firewall group, IPv6 interface id or a network's subnet), or an exemption from NAT | C | New rules start disabled and take the next free `rule_index`. DNAT goes on the interface traffic arrives on; on a WAN the preview points to port forwards. A rule cannot switch between DNAT and the other types. Updates send the whole rule; an empty `ip_address` or `port` clears it. Predefined rules are left alone. |
+| `unifi_console_port_automation` (`port_automation`) | Port automations: apply a port profile when a device of a chosen vendor or MAC OUI connects to chosen switch ports | C | New automations start paused (create and delete run live). Resolves profile, switch and device tag names. Refuses profiles the UI refuses (port disabled, MAC filter, 802.1X, no network at all). Warns how many enabled automations are tried first. |
 
 ## Not offered
 
 VPN and tunnels, device adoption/restart/upgrade, backup restore, hotspot and vouchers, RADIUS, user and admin
-management, gateway-wide settings (UPnP, MSS, timeouts), SSL inspection writes, device-type override. Use another tool
-for these, or see [adding an entity](adding-an-entity.md).
+management, gateway-wide settings (UPnP, MSS, timeouts), SSL inspection writes, device-type override, assigning a port
+profile to a port and resetting STP auto-edge detection. Use another tool for these, or see
+[adding an entity](adding-an-entity.md).

@@ -15,14 +15,19 @@ from .entities import (
     dynamic_dns,
     firewall_policy,
     logging_levels,
+    nat_rule,
     network,
     network_list,
+    port_automation,
     port_forward,
+    port_profile,
     qos_rule,
     site_settings,
     static_dns,
+    static_route,
     switch_port,
     traffic_object,
+    traffic_route,
     wan,
     wifi,
 )
@@ -50,4 +55,9 @@ def register(mcp: MCPServer, api: Api) -> WriteEngine:
     wifi.register(mcp, engine)
     network.register(mcp, engine)
     wan.register(mcp, engine)
+    port_profile.register(mcp, engine)
+    static_route.register(mcp, engine)
+    traffic_route.register(mcp, engine)
+    nat_rule.register(mcp, engine)
+    port_automation.register(mcp, engine)
     return engine

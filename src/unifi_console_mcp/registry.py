@@ -110,6 +110,21 @@ TYPED_WRITE_TOOLS = {
     "createNetwork": "unifi_console_network",
     "updateNetwork": "unifi_console_network",
     "deleteNetwork": "unifi_console_network",
+    "createPortProfile": "unifi_console_port_profile",
+    "updatePortProfile": "unifi_console_port_profile",
+    "deletePortProfile": "unifi_console_port_profile",
+    "createStaticRoute": "unifi_console_static_route",
+    "updateStaticRoute": "unifi_console_static_route",
+    "deleteStaticRoute": "unifi_console_static_route",
+    "createTrafficRoute": "unifi_console_traffic_route",
+    "updateTrafficRoute": "unifi_console_traffic_route",
+    "deleteTrafficRoute": "unifi_console_traffic_route",
+    "createNatRule": "unifi_console_nat_rule",
+    "updateNatRule": "unifi_console_nat_rule",
+    "deleteNatRule": "unifi_console_nat_rule",
+    "createPortAutomation": "unifi_console_port_automation",
+    "updatePortAutomation": "unifi_console_port_automation",
+    "deletePortAutomation": "unifi_console_port_automation",
 }
 
 # Every operation names its API in `x-unifi-api`; tags only name the resource (Devices, Firewall, ...) so viewers can
@@ -118,7 +133,7 @@ TYPED_WRITE_TOOLS = {
 # console, so it would be a way round the write gates.
 KNOWN_APIS = frozenset({"integration", "controller", "unifi_os", "site_manager"})
 INCLUDED_APIS = KNOWN_APIS
-EXCLUDED_OPERATION_IDS = frozenset({"localLogin", "localLogout"})
+EXCLUDED_OPERATION_IDS = frozenset({"localLogin", "localLogout", "refreshSession"})
 
 
 @dataclass(frozen=True)

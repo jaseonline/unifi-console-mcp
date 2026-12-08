@@ -19,6 +19,12 @@ timeout), so the protections above carry most of the weight.
 
 Not offered (values or meaning not yet confirmed on this console): STP edge mode, port profiles, port security, 802.1X, egress
 rate limits, the forwarding mode, tagged-VLAN management other than blocking networks on an entry already in `customize` mode.
+
+Port profiles (captured 2026-12-02): a port that uses a profile has a short entry, `port_idx`, `name`, `poe_mode`,
+`setting_preference: auto` and `portconf_id`, and the profile supplies everything else. Only `name` and `poe_mode`, which
+the UI also sets on such an entry, are changed here; anything else is refused, because the profile would override it and
+the change would look applied without taking effect. Storm control saved as `stormctrl_type: level` (percentages, set by
+the UI) is likewise not given rates here: the switch would ignore them.
 """
 
 from __future__ import annotations
@@ -73,6 +79,8 @@ RISKY = frozenset(
     }
 )
 MAX_RATE = 100000
+# What the UI itself sets on the short entry of a port that uses a port profile (see the module docstring).
+PROFILE_FIELDS = frozenset({"name", "poe_mode"})
 GUARD_TEXT = (
     "Safety net: every adopted device that is connected now must still be connected after the change; if one is not, the "
     "previous port settings are put back automatically, once, and the result says so."
@@ -117,6 +125,11 @@ def focus(
     if len(ports) == 1:
         return b.get(ports[0]), a.get(ports[0])
     return ({f"port {i}": b.get(i) for i in ports} or None, {f"port {i}": a.get(i) for i in ports} or None)
+
+
+def _profile_name(profiles: list[dict[str, Any]], profile_id: str) -> str:
+    hit = next((p for p in profiles if str(p.get("_id")) == str(profile_id)), None)
+    return f"'{hit.get('name')}'" if hit and hit.get("name") else f"id {profile_id}"
 
 
 def _port_row(device: dict[str, Any], idx: int) -> dict[str, Any] | None:
@@ -253,6 +266,11 @@ def prepare_ctx(
             raise UniFiError("reset takes no other fields.")
         if pos is None:
             raise UniFiError(f"Port {idx} has no saved settings to reset.")
+        if arr[pos].get("portconf_id"):
+            raise UniFiError(
+                f"Port {idx} uses the port profile {_profile_name(ctx.get('profiles', []), arr[pos]['portconf_id'])}, so it "
+                "is not reset here. Change its profile in the UI."
+            )
         native = arr[pos].get("native_networkconf_id") or ""
         pristine = {k: v for k, v in new_entry(idx, before, native).items() if k != "name"}
         if {k: v for k, v in arr[pos].items() if k != "name"} != pristine:
@@ -276,6 +294,14 @@ def prepare_ctx(
         arr.append(new_entry(idx, before, native))
         pos = len(arr) - 1
     e = arr[pos]
+    if e.get("portconf_id"):
+        beyond = sorted(set(wanted) - PROFILE_FIELDS)
+        if beyond:
+            raise UniFiError(
+                f"Port {idx} uses the port profile {_profile_name(ctx.get('profiles', []), e['portconf_id'])}, which supplies "
+                f"{', '.join(beyond)}; a value set here would be overridden by the profile. Only name and poe_mode can be "
+                "changed on this port. Change the profile, or move the port off it, in the UI."
+            )
     if "name" in wanted:
         name = str(wanted["name"]).strip()
         if not name or len(name) > 64:
@@ -327,6 +353,11 @@ def prepare_ctx(
             if "enabled" in cfg:
                 e[f"stormctrl_{short}_enabled"] = bool(cfg["enabled"])
             if "rate" in cfg:
+                if e.get("stormctrl_type") == "level":
+                    raise UniFiError(
+                        f"Port {idx} sets storm control by level (a share of the link), not by rate, so a rate would be "
+                        "ignored. Change the thresholds in the UI; enabled can still be switched here."
+                    )
                 if not isinstance(cfg["rate"], int) or not 1 <= cfg["rate"] <= MAX_RATE:
                     raise UniFiError(f"storm_control.{kind}.rate must be a whole number from 1 to {MAX_RATE}.")
                 e[f"stormctrl_{short}_rate"] = cfg["rate"]
@@ -359,6 +390,11 @@ def make_validate(ack: bool, console_ip: str | None):
             f"{b.get('name')} port {idx} ({row.get('name')}): {kind}, {what}. Changing: {', '.join(keys) or 'nothing'}."
         )
         risky = [k for k in keys if k in RISKY]
+        if (be or {}).get("portconf_id"):
+            f.warnings.append(
+                f"Port {idx} uses the port profile {_profile_name(ctx.get('profiles', []), be['portconf_id'])}; "
+                "the profile supplies its other settings."
+            )
         if ae is None:
             f.warnings.append(
                 "Reset: the port's saved settings are removed and the port returns to the switch defaults."
@@ -536,7 +572,11 @@ SPEC = EntitySpec(
     fingerprint_keys=("_id", "mac"),
     body_keys=("port_overrides",),
     prepare_ctx=prepare_ctx,
-    context_ops=(("networks", "listNetworkConfig"), ("clients", "listActiveClientsLegacy")),
+    context_ops=(
+        ("networks", "listNetworkConfig"),
+        ("clients", "listActiveClientsLegacy"),
+        ("profiles", "listPortProfiles"),
+    ),
     focus=focus,
     verify=verify,
     restore_ok=restore_ok,
@@ -625,7 +665,8 @@ def register(mcp: MCPServer, engine: WriteEngine) -> None:
         VLANs, isolation, BPDU guard, flow control, storm control) on uplink and infrastructure ports are refused unless
         acknowledge_infrastructure=true; a name change is always allowed. After a change every device that was connected must still
         be connected, otherwise the previous settings are put back automatically, once. Disabling a port, STP edge mode, port
-        profiles and the other switch settings are not offered. Applying is refused when the server is read-only (UNIFI_CONSOLE_READ_ONLY=true). Every write is journalled.
+        profiles and the other switch settings are not offered. On a port that uses a port profile only name and poe_mode can
+        change; storm-control rates are refused on a port set by level. Applying is refused when the server is read-only (UNIFI_CONSOLE_READ_ONLY=true). Every write is journalled.
         """
         try:
             console_ip = None

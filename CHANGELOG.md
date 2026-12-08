@@ -4,6 +4,61 @@ All notable changes to this project. Versions follow `__version__` in `src/unifi
 
 ## Unreleased
 
+- New typed write tools built from UI captures: `unifi_console_nat_rule` (custom NAT rules: masquerade, source NAT
+  and destination NAT, source and destination filters, NAT exemptions) and `unifi_console_port_automation` (apply a
+  port profile when a device of a chosen vendor or MAC OUI connects to chosen switch ports). Both are tier C. New NAT
+  rules start disabled and new automations start paused. The NAT tool gives a new rule the next free `rule_index`
+  (the console refuses a duplicate), puts a DNAT rule on `in_interface`, matches a network's subnet with the
+  `NETWORK_CONF` filter, refuses a single host written with a prefix length (`/32`, which the console refuses), and
+  clears `ip_address` or `port` when passed an empty string, because the console drops what a PUT leaves out. The
+  automation tool resolves profile, switch and device tag names, sends neither `id` nor `index`, and refuses the port
+  profiles the UI refuses. Entity keys `nat_rule` and `port_automation`.
+- Live checks (Network 11.1.61, 2026-12-08): a port automation created paused and deleted through the tool (201,
+  then 204, both read back); the NAT rule tool's first live create was refused for `rule_index` 0 and a `/32` address,
+  both now fixed. After the fix a masquerade rule went through create, subnet update, on, off and delete, and a DNAT
+  rule through create and delete, all read back. `getDevicePortHistoryTimeline` honours optional `start` and `end`; client fingerprints use table `0`
+  of `getFingerprintDatabase`, and `computed_dev_id` is the device the UI shows.
+- Spec, from UI captures on 2026-12-08: DNAT and the `NETWORK_CONF` NAT filter; DHCP option create and delete; RADIUS
+  user batch add and delete; controller-format ACL rule create, update, batch update and batch delete, with
+  `DhcpOption`, `RadiusUser`, `MacAclRule` and `WanSlaMonitor` schemas; WAN SLA monitor create and delete; writes for
+  the global network config, SSL inspection, console notifications, console system settings (`PATCH /api/system`)
+  and marking critical System Log entries read; the `queryPortSystemLogs` reply; the `dpi`, `ntp` and `super_mgmt`
+  setting groups. The new writes are blocked: no tool sends them.
+- Spec: `listRoutes` (v2 `routes`), the gateway's live routing table with origin, distance, table and next hops, from
+  UI captures on 11.1.61; `listActiveRoutes` (`stat/routing`, always empty here) is now described as the legacy
+  endpoint. Also `listBgpConfigs`, `listPendingPortAutomations` (both empty when captured, so item fields are not known)
+  and `refreshSession` (`/api/auth/refresh`, excluded from the tools like login and logout).
+- Spec: reply schemas from captures for `createControllerFirewallPolicy`, `updateControllerFirewallPolicy`,
+  `batchUpdateFirewallPolicies` and `updateSiteSetting`. Twelve QoS, client group, traffic object, static DNS and
+  firewall policy writes now list only the success status the write journal saw on the live console, instead of two
+  alternatives. The Scope paragraph no longer calls static routes and dynamic DNS out of scope.
+- Spec: descriptions for static and policy-based routes, port profiles, QoS rules, static DNS records and port forwards
+  now carry the rules and warnings from the UI's English strings (Network 11.1.61), each marked "UI text, not verified
+  live". `StaticDnsRecord.weight` notes where the UI's wording disagrees with RFC 2782.
+- `unifi_console_port_profile` also checks port automations: the preview lists any that name the profile under
+  `used_by`, an edit warns that they get the change, and delete is refused up front instead of failing at the console
+  with `api.err.ObjectReferredBy`. A console that answers 404 for the list has no port automations. The write engine
+  gains `EntitySpec.optional_references` for reference lists like this.
+- Spec: port automations from UI captures on 11.1.61. `listPortAutomations` (readable) and
+  `createPortAutomation`, `updatePortAutomation` and `deletePortAutomation` (blocked: no typed tool), with
+  `PortAutomation` and `PortAutomationWrite` schemas; the controller `listControllerDeviceTags`; and the Device
+  Identification Delay (`port_automation_identification_wait_minutes`) in `SettingGlobalSwitch`. `deletePortProfile`
+  documents the second refusal, `api.err.ObjectReferredBy` from a port automation. `listSiteFeatures` types
+  `enabled` and `limitations` and lists the flags that gate operations in the spec.
+- New typed write tools from UI captures on 11.1.61: `unifi_console_port_profile` (switch port profiles: create, edit,
+  rename, delete), `unifi_console_static_route` (next-hop, interface and blackhole routes) and
+  `unifi_console_traffic_route` (policy-based routes through a WAN or VPN). Static and policy-based routes are tier C
+  and are created switched off, which the UI itself cannot do; the console accepts it (verified live on 11.1.61). A port
+  profile is tier C while any port uses it, because saving it changes those ports at once; the preview names them, and
+  delete is refused while one does. The port profile tool never sends `forward`: the console works it out from
+  `tagged_vlan_mgmt`, and with `auto` stores `customize` whenever `forward` is sent (verified live on 11.1.61). The
+  read-back checks the stored value and accepts `all` or `customize` for `auto`.
+  Entity keys `port_profile`, `static_route` and `traffic_route`.
+- Spec: `updatePortProfile`, `createStaticRoute`, `updateStaticRoute`, `deleteStaticRoute`, `createTrafficRoute`,
+  `updateTrafficRoute` and `deleteTrafficRoute`, with `StaticRoute` and `TrafficRoute` schemas; `listStaticRoutes` and
+  `listTrafficRoutes` now return them. `PortProfile` documents speed and duplex, storm-control rates and that
+  `excluded_networkconf_ids` lists the networks not tagged. `listTrafficRules` is described as legacy: Network 11 has
+  no page for traffic rules.
 - **Behaviour change: writes are now on by default.** Before, an unset `UNIFI_CONSOLE_ENABLE_WRITES` meant read-only and
   every entity also had to be listed in `UNIFI_CONSOLE_WRITE_ENTITIES`. Now configuration writes are allowed unless you
   set `UNIFI_CONSOLE_READ_ONLY=true`, and individual entities are switched off with
@@ -22,6 +77,45 @@ All notable changes to this project. Versions follow `__version__` in `src/unifi
 - Writes: a read-back that does not match is repeated up to four times, one second apart, before it is reported as a
   mismatch, because the console can apply a change just after it answers.
 
+- Spec: port management reads from a UI capture. New `getPortProfileDefaults`, `listMclagGroups`,
+  `getDevicePortHistoryTimeline` and `getDevicePortHistoryTimestamps`. `listPortProfiles` now returns a typed
+  `PortProfile`; `getPortHistoryTimeline` and `getPortMacTables` have typed responses; `getStatsSeries` documents
+  `wanBySiteByDevice` (`byNetworkGroup`). `PortOverride` gains `portconf_id` (profile assignment), `forward: native`,
+  storm control by `level` (`stormctrl_*_level`), `port_poe` and `trusted_port_mac`; devices gain
+  `port_system_overrides`. Port profile writes (`createPortProfile`, `deletePortProfile`) and `resetPortAutoEdge`
+  are documented but blocked.
+- Spec: re-checked against the console's Integration API document, now UniFi Network 11.1.61 (was 11.0.81). New
+  Hotspot guest reads `listHotspotGuests` and `getHotspotGuest` (the guest's `personalWifiPassword` is redacted
+  as a whole). The guest writes `unauthorizeHotspotGuests`, `unauthorizeHotspotGuest`, `issuePersonalWifiPassword`
+  and `revokePersonalWifiPassword` are documented but blocked. New enum values: device state `U5G_INCORRECT_TOPOLOGY`
+  and PoE port state `LIMITED`. Radios gain `txPowerMode`. PoE `standard`/`type`, switch stack unit `role`, MC-LAG
+  peer `role` and network reference `resourceType` are now enums, not examples. Site-to-site tunnel types gain
+  `WIREGUARD`, and tunnel metadata documents `origin: DERIVED` with `source: SDWAN`.
+- Spec: five reads from earlier UI captures: `listMdnsServicePresets` (the mDNS reflector's service catalogue),
+  `getLanDefaults`, `listMagicSiteToSiteVpnConfigs`, `getShadowModeInfo` and `getFingerprintDatabase` (the lookup
+  tables behind a client's `fingerprint` IDs). Typed responses, from a read-only pass on the live console, for
+  `listSiteSettings`, `getSiteSetting`, `listWlanConfigLegacy`, `listBandwidthProfiles`, `listRadiusProfilesLegacy`,
+  `listScheduledTasks`, `getCurrentChannels`, `getSiteWarnings`, `getZoneMatrix`, `getSyslogSettings`,
+  `getFirmwareUpdates` and `getAlarmManifest`. Those last three had their response content written into the
+  description string, so the spec gave them no schema at all; `getDohAvailableServerNames` had an empty schema.
+- Spec: typed request bodies for the writes the typed tools send. Networks (`LegacyNetworkConf`, now with the fields
+  create and update send, and the `group/networkconf` enable body), Wi-Fi (`WlanConfLegacy`), firewall policies
+  (`FirewallPolicyUi`, where `hits` and `last_hit` are read-only, plus the batch enable and reorder bodies), QoS rules
+  (`QosRule`), traffic policy objects (`TrafficPolicyObject`) and app blocks (`FirewallAppBlock`), with a shared
+  `ControllerSchedule`. `listQosRules`, `listTrafficPolicyObjects` and `listFirewallAppBlocks` return the same schemas.
+  `getAppTrafficRate` takes an empty object.
+- Tests: every request body a fake console receives is now checked against its `requestBody` schema in the spec. The
+  check found five places where the spec did not match what the tools send: `systemCommand` allowed only `backup`
+  (the logging-levels tool sends `set-param`); `createFirewallGroup` refused the `_id: null` the UI sends and
+  `updateFirewallGroup` demanded the whole list although the console merges a partial update; and the DoH `state`
+  enum and two `state` examples held the YAML boolean `false` instead of the string `off`.
+- `unifi_console_switch_port`: on a port that uses a port profile (`portconf_id`) only `name` and `poe_mode` can be
+  changed, and reset is refused. Anything else used to be written into the profile entry, where the profile most
+  likely overrides it while the change looks applied. The preview names the profile. Storm-control rates are refused on a port whose
+  storm control is set by level, where the switch would ignore them.
+- Docs: README, MCPB README and the public README and getting-started guide still described writes as off by default
+  and needing `UNIFI_CONSOLE_WRITE_ENTITIES`; they now describe `UNIFI_CONSOLE_READ_ONLY` and
+  `UNIFI_CONSOLE_DISABLE_ENTITIES`.
 - Spec: 28 operations from a UI capture. Console user management reads (`searchConsoleUsers`, `getConsoleUser`,
   `getConsoleSelf`, `listUserGroups`, `listUserGroupMembers`, `listIdentityAssignments`, `listGroupAssignments`,
   `getIdentityServicesStatus`, `getUserInvitationStatus`); user and role writes (`createConsoleUser`,

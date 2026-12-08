@@ -38,15 +38,15 @@ same environment variables, so you can keep secrets out of the form and in your 
 Ask the client to run `unifi_console_session_status`, then `unifi_console_list_operations`. If these work, reads are
 configured correctly.
 
-## 5. Enable writes, one entity at a time
+## 5. Read-only mode and switching entities off
 
 Writes are on by default. Set `UNIFI_CONSOLE_READ_ONLY=true` to refuse them all, or switch off individual entities with `UNIFI_CONSOLE_DISABLE_ENTITIES`.
-Previews work without either; they state why applying would be refused. Take a console backup first
+Previews still work when writes are refused; they state why applying would be refused. Take a console backup first
 (`unifi_console_backup`).
 
 Entity keys: `port_forward`, `network_list`, `client`, `static_dns`, `client_group`, `dynamic_dns`, `traffic_object`,
 `qos_rule`, `app_block`, `device`, `doh`, `firewall_policy`, `switch_port`, `wifi`, `network`, `wan`, `syslog`, `data_retention`,
-`logging_levels`. Client commands (block, unblock, forget, reconnect) share the `client` switch.
+`logging_levels`, `port_profile`, `static_route`, `traffic_route`. Client commands (block, unblock, forget, reconnect) share the `client` switch.
 
 ## 6. Running the live checks (optional)
 
