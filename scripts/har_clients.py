@@ -1,10 +1,11 @@
 import collections
 import json
 import sys
+from typing import Any
 
 import ijson
 
-c = collections.Counter()
+c: collections.Counter[Any] = collections.Counter()
 names = collections.defaultdict(list)
 with open(sys.argv[1], "rb") as f:
     for e in ijson.items(f, "log.entries.item"):

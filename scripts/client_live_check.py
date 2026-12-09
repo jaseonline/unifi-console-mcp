@@ -185,7 +185,7 @@ async def main(run: bool, with_fixed_ip: bool = False, transport: Any = None) ->
                     print(f"  RESTORE FAILED, put the Hub back by hand ({json.dumps(original)}): {exc}")
 
             after = await engine._rows(SPEC)
-            hub_after = next((r for r in after if str(r.get("mac")).lower() == HUB_MAC), {})
+            hub_after: dict[str, Any] = next((r for r in after if str(r.get("mac")).lower() == HUB_MAC), {})
             exact = all(hub_after.get(k) == original[k] for k in FIELDS if original[k] is not None)
             changed = sorted(m for m, v in others(after).items() if others_before.get(m) != v)
             print(

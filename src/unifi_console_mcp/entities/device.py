@@ -676,13 +676,13 @@ async def run(
             if plan.note:
                 out["note"] = plan.note
             else:
-                extra = (" and acknowledge_removal=true" if action == "remove" else "") + (
+                suffix = (" and acknowledge_removal=true" if action == "remove" else "") + (
                     ", plus approval_note" if plan.tier == "C" else ""
                 )
                 out["next_step"] = (
                     "To apply, call again with the same fields and confirm=true"
                     + (f", fingerprint='{fp}'" if needs_fp else "")
-                    + extra
+                    + suffix
                     + "."
                 )
             return out

@@ -3,6 +3,7 @@
 import collections
 import json
 import sys
+from typing import Any
 
 import ijson
 
@@ -13,8 +14,8 @@ with open(har, "rb") as f:
         if not e["request"]["url"].endswith("/default/events") and "wss/s/default/events" not in e["request"]["url"]:
             continue
         msgs = e.get("_webSocketMessages") or []
-        rows, kinds = [], collections.Counter()
-        dev = collections.defaultdict(list)
+        rows, kinds = [], collections.Counter[Any]()
+        dev = collections.defaultdict[Any, list](list)
         for m in msgs:
             if m.get("type") != "receive":
                 continue

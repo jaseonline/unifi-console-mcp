@@ -1,8 +1,7 @@
 # Write tools
 
 All are refused when `UNIFI_CONSOLE_READ_ONLY=true` or when the entity key is listed in `UNIFI_CONSOLE_DISABLE_ENTITIES`.
-"Proven live" means the tool was run against a real console using throwaway objects (or one nominated client restored
-afterwards); see [verified behaviours](verified-behaviours.md) for what was found.
+"Proven live" means the tool was run against a real console using throwaway objects (or one nominated client restored afterwards); see [verified behaviours](verified-behaviours.md) for what was found.
 
 | Tool (entity key) | Edits | Tier | Notes |
 | --- | --- | --- | --- |
@@ -34,7 +33,15 @@ afterwards); see [verified behaviours](verified-behaviours.md) for what was foun
 
 ## Not offered
 
-VPN and tunnels, device adoption/restart/upgrade, backup restore, hotspot and vouchers, RADIUS, user and admin
-management, gateway-wide settings (UPnP, MSS, timeouts), SSL inspection writes, device-type override, assigning a port
-profile to a port and resetting STP auto-edge detection. Use another tool for these, or see
-[adding an entity](adding-an-entity.md).
+- VPN and tunnels
+- Device adoption/restart/upgrade
+- Backup restore
+- Hotspot and vouchers
+- RADIUS
+- User and admin management
+- Gateway-wide settings (UPnP, MSS, timeouts)
+- SSL inspection writes
+- Device-type override
+- Assigning a port profile to a port and resetting STP auto-edge detection
+
+Use another tool for these, or see [adding an entity](adding-an-entity.md).

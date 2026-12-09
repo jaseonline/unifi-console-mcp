@@ -127,7 +127,7 @@ def _find_network(nets: list[dict[str, Any]], ref: str) -> dict[str, Any]:
 
 def ports_using(devices: list[dict[str, Any]], profile_id: str | None) -> list[str]:
     """'Switch name port N' for every port override that carries the profile's id."""
-    out = []
+    out: list[str] = []
     if not profile_id:
         return out
     for d in devices:

@@ -151,7 +151,7 @@ async def main(run: bool, transport: Any = None, pause: float = LIVE_SECONDS) ->
         row = find(await engine._rows(SPEC))
         print(
             f"  applied={out['applied']} verified={out['verified']} enabled={row and row.get('enabled')} "
-            f"network_ok={bool(row) and row.get('networkconf_id') is not None} passphrase_write_only={'x_passphrase' in (out.get('secret_fields_not_verified') or [])}"
+            f"network_ok={bool(row and row.get('networkconf_id') is not None)} passphrase_write_only={'x_passphrase' in (out.get('secret_fields_not_verified') or [])}"
         )
         bad += not (
             out["applied"]

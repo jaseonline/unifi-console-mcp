@@ -10,6 +10,7 @@ import asyncio
 import json
 import re
 import time
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any, Literal, get_args
 
@@ -212,7 +213,7 @@ def _first(data: Any) -> dict[str, Any]:
 
 
 async def _console_support_file(
-    api: Api, *, recreate: bool, targets: list[str] | None, wait_seconds: int, confirm: bool
+    api: Api, *, recreate: bool, targets: Sequence[str] | None, wait_seconds: int, confirm: bool
 ) -> RunResult:
     """Generate the console bundle and poll the download until it is ready (423/404 while it is being built)."""
     body: dict[str, Any] = {"recreate": recreate, "requiredDevices": {}}
@@ -368,7 +369,7 @@ def register(mcp: MCPServer, api: Api) -> None:
         """
         try:
             result = await api.run("listFirewallPoliciesWithHits")
-            zones: dict[str, str] = {}
+            zones: dict[Any, Any] = {}
             try:
                 zr = await api.run("listFirewallZones")
                 zones = {z.get("_id"): z.get("name") for z in (zr.data or []) if isinstance(z, dict)}

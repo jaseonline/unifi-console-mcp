@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+from typing import Any
 
 import httpx
 import pytest
@@ -23,7 +24,7 @@ TOOL = "unifi_console_client"
 
 IOT = "98fba899-f53a-4e3d-b257-5b8e2e594189"
 PRIVATE = "095fd156-f0dc-4b35-a83c-ec96b7bb2805"
-NETWORKS = [
+NETWORKS: list[dict[str, Any]] = [
     {
         "_id": IOT,
         "name": "LAN_IoT",
@@ -113,7 +114,7 @@ class FakeClients:
             return httpx.Response(
                 200, json={}, headers={"set-cookie": f"TOKEN={make_jwt()}; Path=/", "x-csrf-token": "c"}
             )
-        body = json.loads(request.content) if request.content else None
+        body: Any = json.loads(request.content) if request.content else None
         self.log.append((method, path, body))
         wrap = lambda x: {"meta": {"rc": "ok"}, "data": x}
         if path == USER and method == "GET":

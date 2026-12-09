@@ -166,7 +166,7 @@ async def main(run: bool, transport: Any = None) -> int:
         out = await apply(client, NEW)
         row = find(await engine._rows(SPEC))
         print(
-            f"  applied={out['applied']} verified={out['verified']} enabled={row and row.get('enabled')} zone_ok={bool(row) and row.get('firewall_zone_id') is not None} "
+            f"  applied={out['applied']} verified={out['verified']} enabled={row and row.get('enabled')} zone_ok={bool(row and row.get('firewall_zone_id') is not None)} "
             f"guard={'present' if 'guard' in out else 'none'}"
         )
         bad += not (out["applied"] and out["verified"] and row and row.get("enabled") is False and "guard" not in out)

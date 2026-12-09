@@ -6,6 +6,7 @@ import contextlib
 import copy
 import dataclasses
 import json
+from typing import Any
 
 import httpx
 import pytest
@@ -201,7 +202,7 @@ class FakeSwitchNet:
                     ),
                 )
             return httpx.Response(404, json={})
-        body = json.loads(request.content) if request.content else None
+        body: Any = json.loads(request.content) if request.content else None
         self.log.append((method, path, body))
         self.n_writes += 1
         if self.fail_after is not None and self.n_writes > self.fail_after:

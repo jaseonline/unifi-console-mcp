@@ -1,0 +1,4 @@
+# The OpenAPI spec keeps its compact flow style ({$ref: ...} on one line, single quotes). Prettier would split
+# those maps and requote, a ~17,500-line diff in the source of truth and the public mirror. Redocly lints it instead
+# (rate_my_openapi.yml).
+src/unifi_console_mcp/openapi.yaml

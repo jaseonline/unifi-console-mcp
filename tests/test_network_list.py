@@ -6,6 +6,7 @@ import contextlib
 import dataclasses
 import json
 import uuid
+from typing import Any
 
 import httpx
 import pytest
@@ -46,7 +47,7 @@ class FakeLists:
             return httpx.Response(
                 200, json={}, headers={"set-cookie": f"TOKEN={make_jwt()}; Path=/", "x-csrf-token": "c"}
             )
-        body = json.loads(request.content) if request.content else None
+        body: Any = json.loads(request.content) if request.content else None
         self.log.append((method, path, body))
         wrap = lambda x: {"meta": {"rc": "ok"}, "data": x}
         if path == POLICIES:

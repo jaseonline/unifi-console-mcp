@@ -116,7 +116,7 @@ async def main(run: bool, transport: Any = None) -> int:
                     },
                 )
                 rows = await engine._read_list("listFirewallAppBlocks")
-                row = next((r for r in rows if r.get("name") == PREFIX), {})
+                row: dict[str, Any] = next((r for r in rows if r.get("name") == PREFIX), {})
                 print(f"  verified={out['verified']} keys={sorted(row)} schedule={row.get('schedule')}")
                 print(f"  generated policy check: {out.get('generated_policies')}")
                 failures += not out["verified"] or not row.get("_id") or others(rows) != keep

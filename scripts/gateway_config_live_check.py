@@ -13,6 +13,7 @@ import asyncio
 import json
 import re
 import sys
+from typing import Any
 
 from mcp.client import Client
 
@@ -59,7 +60,9 @@ async def main() -> None:
             print(f"  {key}: {json.dumps(row)[:200]}")
     fw = data.get("firewall", {})
     print("mixed_type_fields:", fw.get("mixed_type_fields"), " log:", fw.get("field_types", {}).get("log"))
-    wan = next((i for i in data.get("interfaces", []) if (i.get("status") or {}).get("comment") == "WAN"), {})
+    wan: dict[str, Any] = next(
+        (i for i in data.get("interfaces", []) if (i.get("status") or {}).get("comment") == "WAN"), {}
+    )
     print("WAN ipv6:", wan.get("ipv6"), " WAN_LOCAL rules:", len(fw.get("chain_rules", [])))
     hits = SECRET_SHAPES.findall(text)
     print("secret-shaped strings:", len(hits) if hits else "none")

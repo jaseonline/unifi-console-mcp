@@ -7,6 +7,7 @@ import copy
 import dataclasses
 import json
 import uuid
+from typing import Any
 
 import httpx
 import pytest
@@ -99,7 +100,7 @@ class FakeWifi:
             if path == GROUPS:
                 return httpx.Response(200, json=[{"_id": GROUP, "name": "All APs"}])
             return httpx.Response(404, json={})
-        body = json.loads(request.content) if request.content else None
+        body: Any = json.loads(request.content) if request.content else None
         self.log.append((method, path, body))
         if method == "POST" and path == WLANS:
             assert "_id" not in body

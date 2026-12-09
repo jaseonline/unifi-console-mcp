@@ -34,7 +34,7 @@ TOOL = "unifi_console_port_automation"
 _MAC = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
 _OUI = re.compile(r"^[0-9a-f]{6}$")
 
-DEFAULTS = {
+DEFAULTS: dict[str, Any] = {
     "enabled": False,
     "match": {"vendor_ids": [], "mac_ouis": []},
     "scope": {"switch_macs": [], "device_tag_ids": []},

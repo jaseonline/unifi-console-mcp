@@ -109,7 +109,7 @@ async def main(run: bool, transport: Any = None) -> int:
                     },
                 )
                 rid = out["id"]
-                row = next((r for r in await stored() if r["_id"] == rid), {})
+                row: dict[str, Any] = next((r for r in await stored() if r["_id"] == rid), {})
                 print(
                     f"  verified={out['verified']} id={rid} http={out['http_status']} keys={sorted(row)} mismatches={out.get('mismatches')}"
                 )

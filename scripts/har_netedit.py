@@ -3,6 +3,7 @@
 import json
 import re
 import sys
+from typing import Any
 
 import ijson
 
@@ -49,7 +50,7 @@ res = {
     "n": len(timeline),
 }
 # diff consecutive networkconf snapshots
-diffs = []
+diffs: list[tuple[Any, Any, Any]] = []
 nets.sort(key=lambda x: x[0])
 for i in range(1, len(nets)):
     a, b = nets[i - 1][1], nets[i][1]

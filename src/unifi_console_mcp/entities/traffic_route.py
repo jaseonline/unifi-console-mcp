@@ -217,7 +217,7 @@ def validate(
         except ValueError:
             f.errors.append(f"IP range {r.get('ip_start')}-{r.get('ip_stop')} is not two IP addresses.")
             continue
-        if lo.version != hi.version or lo > hi:
+        if lo.version != hi.version or lo > hi:  # type: ignore[operator]  # same IP version once past the first check
             f.errors.append(f"IP range {lo}-{hi} must run from the lower to the higher address of one IP version.")
 
     targets = after.get("target_devices") or []

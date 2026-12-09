@@ -6,6 +6,7 @@ import contextlib
 import copy
 import dataclasses
 import json
+from typing import Any
 
 import httpx
 import pytest
@@ -64,7 +65,7 @@ class FakeWan(FakeNet):
     def __init__(self, dns: FakeDns) -> None:
         super().__init__(dns)
         self.rows = [r for r in networks() if r["purpose"] != "wan"] + [wan_row()]
-        self.gw = {
+        self.gw: dict[str, Any] = {
             "_id": "gw",
             "mac": "aa:00:00:00:00:99",
             "name": "Gateway",

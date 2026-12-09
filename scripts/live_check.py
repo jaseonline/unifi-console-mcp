@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from typing import Any
 
 from mcp.client import Client
 
@@ -26,7 +27,7 @@ async def main() -> None:
     switch = next((d for d in basic.data if d.get("type") == "usw"), None)
     mac = switch["mac"] if switch else None
 
-    plan = [
+    plan: list[tuple[str, dict[str, Any]]] = [
         ("unifi_console_session_status", {}),
         ("unifi_console_system_log", {"params": {"hours": 24, "min_severity": "LOW", "page_size": 5}}),
         ("unifi_console_system_log", {"params": {"critical_only": True, "min_severity": "LOW"}}),

@@ -7,6 +7,7 @@ import copy
 import dataclasses
 import json
 import uuid
+from typing import Any
 
 import httpx
 import pytest
@@ -121,7 +122,7 @@ class FakeFw:
             return httpx.Response(
                 200, json={}, headers={"set-cookie": f"TOKEN={make_jwt()}; Path=/", "x-csrf-token": "c"}
             )
-        body = json.loads(request.content) if request.content else None
+        body: Any = json.loads(request.content) if request.content else None
         wrap = lambda x: {"meta": {"rc": "ok"}, "data": x}
         if method == "GET":
             if path == POLICIES:

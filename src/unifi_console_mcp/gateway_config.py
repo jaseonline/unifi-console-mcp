@@ -215,7 +215,7 @@ def firewall_view(udapi: dict[str, Any], chain: str | None = None) -> dict[str, 
                 "rules": len(body),
                 "from_policies": sum(1 for r in body if r.get("originId")),
             }
-    all_sets = [
+    all_sets: list[dict[str, Any]] = [
         {
             "name": str((s.get("identification") or {}).get("name")),
             "description": s.get("description"),

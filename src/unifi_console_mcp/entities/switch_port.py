@@ -109,7 +109,7 @@ IGNORE = frozenset(
 
 # ----------------------------------------------------------------------------------------------- helpers
 def _entry_map(arr: list[dict[str, Any]] | None) -> dict[int, dict[str, Any]]:
-    return {int(e.get("port_idx")): e for e in (arr or []) if isinstance(e, dict) and e.get("port_idx") is not None}
+    return {int(e["port_idx"]): e for e in (arr or []) if isinstance(e, dict) and e.get("port_idx") is not None}
 
 
 def changed_ports(before: dict[str, Any] | None, after: dict[str, Any] | None) -> list[int]:
@@ -148,7 +148,7 @@ def _net(nets: list[dict[str, Any]], ref: str) -> dict[str, Any] | None:
 def _default_native(device: dict[str, Any], nets: list[dict[str, Any]]) -> str | None:
     ip = (device.get("config_network") or {}).get("ip") or device.get("ip")
     try:
-        addr = ipaddress.ip_address(ip)
+        addr = ipaddress.ip_address(ip)  # type: ignore[arg-type]  # None raises TypeError, caught below
     except (TypeError, ValueError):
         return None
     for n in nets:
@@ -392,7 +392,7 @@ def make_validate(ack: bool, console_ip: str | None):
         risky = [k for k in keys if k in RISKY]
         if (be or {}).get("portconf_id"):
             f.warnings.append(
-                f"Port {idx} uses the port profile {_profile_name(ctx.get('profiles', []), be['portconf_id'])}; "
+                f"Port {idx} uses the port profile {_profile_name(ctx.get('profiles', []), (be or {})['portconf_id'])}; "
                 "the profile supplies its other settings."
             )
         if ae is None:

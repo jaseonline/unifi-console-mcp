@@ -22,7 +22,7 @@ import asyncio
 import dataclasses
 import json
 import sys
-from typing import Any
+from typing import Any, cast
 
 from mcp.client import Client
 
@@ -88,6 +88,11 @@ async def with_client(settings: Settings, transport: Any, fn: Any) -> Any:
 
 def find(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     return next((r for r in rows if r.get("name") == SWITCH and r.get("type") == "usw"), None)
+
+
+def found(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """find() for steps after the switch was first read: a missing switch fails on use, as before."""
+    return cast(dict[str, Any], find(rows))
 
 
 def entry(row: dict[str, Any], idx: int) -> dict[str, Any] | None:
@@ -162,7 +167,7 @@ async def main(run: bool, transport: Any = None) -> int:
 
         print(f"\n[3] rename port {ADD_PORT}, then reset it")
         out = await apply(client, {**ref, "port": ADD_PORT, "name": TEST_NAME})
-        sw = find(await engine._rows(SPEC))
+        sw = found(await engine._rows(SPEC))
         print(
             f"  rename: applied={out['applied']} verified={out['verified']} entry={'present' if entry(sw, ADD_PORT) else 'MISSING'}"
         )
@@ -170,12 +175,12 @@ async def main(run: bool, transport: Any = None) -> int:
             out["applied"]
             and out["verified"]
             and entry(sw, ADD_PORT)
-            and entry(sw, ADD_PORT)["name"] == TEST_NAME
+            and cast(dict[str, Any], entry(sw, ADD_PORT))["name"] == TEST_NAME
             and "guard" in out
             and out["guard"].get("probe_after") == "ok"
         )
         out = await apply(client, {**ref, "port": ADD_PORT, "reset": True})
-        sw = find(await engine._rows(SPEC))
+        sw = found(await engine._rows(SPEC))
         print(
             f"  reset: applied={out['applied']} verified={out['verified']} entry={'still present' if entry(sw, ADD_PORT) else 'gone'}"
         )
@@ -196,7 +201,7 @@ async def main(run: bool, transport: Any = None) -> int:
         was = bool(state["edit0"].get("isolation"))
         out = await apply(client, {**ref, "port": EDIT_PORT, "isolation": not was})
         g = out.get("guard") or {}
-        now = entry(find(await engine._rows(SPEC)), EDIT_PORT)
+        now = cast(dict[str, Any], entry(found(await engine._rows(SPEC)), EDIT_PORT))
         print(
             f"  applied={out['applied']} auto_restored={g.get('auto_restored')} restore_verified={g.get('restore_verified')} "
             f"probe_after_restore={g.get('probe_after_restore')} isolation_now={now.get('isolation')}"
@@ -212,7 +217,7 @@ async def main(run: bool, transport: Any = None) -> int:
         )
 
     async def finish(client: Client, engine: WriteEngine) -> list[dict[str, Any]]:
-        sw = find(await engine._rows(SPEC))
+        sw = found(await engine._rows(SPEC))
         e12, e14 = entry(sw, ADD_PORT), entry(sw, EDIT_PORT)
         if e12 is not None:
             print(f"\n  cleanup: port {ADD_PORT} still has an entry; resetting it")

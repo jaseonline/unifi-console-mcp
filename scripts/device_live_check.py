@@ -264,7 +264,7 @@ async def ap_stages(client: Client, engine: WriteEngine, row: dict[str, Any], st
                     f"  RESTORE {label} FAILED: {exc}. Put it back by hand in the UniFi UI (name '{name0}', LED '{led0}')."
                 )
     after = pick(await engine._read_list("listDevicesDetailed"), mac)
-    ok = bool(after) and after.get("name") == name0 and not after.get("locating") and not after.get("disabled")
+    ok = bool(after and after.get("name") == name0 and not after.get("locating") and not after.get("disabled"))
     print(
         f"\n[9] final: name='{(after or {}).get('name')}' locating={bool((after or {}).get('locating'))} "
         f"disabled={bool((after or {}).get('disabled'))} state={(after or {}).get('state')} -> {'as it was' if ok else 'CHECK THE UI'}"
@@ -385,7 +385,7 @@ async def main(
         async with Client(mcp) as client:
             rows = await engine._read_list("listDevicesDetailed")
             row = None
-            if ap_wanted:
+            if ap_wanted and ap:
                 row = pick(rows, ap)
                 if row is None:
                     print(f"\nNo single device matches '{ap}'. Nothing was changed.")
@@ -401,14 +401,14 @@ async def main(
                         "Nothing was changed."
                     )
                     return 2
-            if life_wanted:
+            if life_wanted and spare:
                 other, chosen = pick(rows, spare), (pick(rows, ap) if ap else None)
                 if chosen is not None and other is not None and other is chosen:
                     print("\n--device must be a different device from --ap. Nothing was changed.")
                     return 2
             if row is not None:
                 failures += await ap_stages(client, engine, row, ap_wanted)
-            if life_wanted:
+            if life_wanted and spare:
                 failures += await lifecycle(client, engine, settings, spare, life_wanted)
     finally:
         await api.client.aclose()

@@ -101,7 +101,7 @@ async def main(run: bool, transport: Any = None) -> int:
                 print("\n[2] create (switched off, QoS off)")
                 out = await apply(client, {"action": "create", "name": PREFIX, "networks": [NET_A]})
                 created_id = out["id"]
-                stored = next((r for r in await engine._rows(SPEC) if r["id"] == created_id), {})
+                stored: dict[str, Any] = next((r for r in await engine._rows(SPEC) if r["id"] == created_id), {})
                 print(
                     f"  verified={out['verified']} id={created_id} http={out['http_status']} rollback={out['rollback']}"
                 )
@@ -147,7 +147,7 @@ async def main(run: bool, transport: Any = None) -> int:
                 hub = os.environ.get(
                     "UNIFI_LIVE_CHECK_CLIENT_MAC", "02:00:00:00:00:23"
                 ).lower()  # a harmless client on YOUR console
-                steps = [
+                steps: list[tuple[str, dict[str, Any], list[str]]] = [
                     ("client target", {"clients": [hub]}, ["target_type", "targets"]),
                     (
                         "burst + schedule",

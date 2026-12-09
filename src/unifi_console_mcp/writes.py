@@ -321,7 +321,8 @@ class WriteEngine:
             )
             if not wanted_op:
                 raise UniFiError(f"The {spec.label} cannot be {action}d here (the console has no such operation).")
-        op = self.api.registry.get(wanted_op) if wanted_op else None
+        # None only for move, which looks its operation up from the move plan below.
+        op: Any = self.api.registry.get(wanted_op) if wanted_op else None
         site = self.api.settings.site
         findings = Findings()
 
@@ -378,7 +379,7 @@ class WriteEngine:
             if action not in ("delete", "move", "enable", "disable") and spec.prepare_ctx:
                 changes = spec.prepare_ctx(action, before, changes, ctx or {})
             if action == "move":
-                mp = spec.move(before, rows, changes)
+                mp = spec.move(before, rows, changes)  # type: ignore[misc]  # spec.move is checked at the top
                 op = self.api.registry.get(mp.op)
                 path = op.build_path({}, site)
                 after, body, effective, undo = mp.after, mp.body, dict(mp.effective), mp.undo

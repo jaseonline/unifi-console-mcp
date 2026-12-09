@@ -30,7 +30,7 @@ import ipaddress
 import json
 import re
 from functools import partial
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from mcp.server.mcpserver import MCPServer
 from pydantic import BaseModel, ConfigDict, Field
@@ -525,7 +525,7 @@ def validate(
         down, up = q.get("download_limit") or {}, q.get("upload_limit") or {}
         limits = [
             f"{label} {_rate(b.get('limit'))}"
-            + (f" burst {b.get('burst').lower()}" if b.get("burst") not in (None, "DISABLED") else "")
+            + (f" burst {cast(str, b.get('burst')).lower()}" if b.get("burst") not in (None, "DISABLED") else "")
             for label, b in (("download", down), ("upload", up))
             if b.get("enabled")
         ]

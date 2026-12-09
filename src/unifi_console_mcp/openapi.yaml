@@ -7,7 +7,7 @@ info:
     ## How this reference is organised
     Each operation appears under exactly one tag, named for the resource it works on (Devices, Clients, Firewall and so on), so the same resource's operations from different APIs sit together. The API an operation belongs to is in its `x-unifi-api` extension.
 
-    | `x-unifi-api`` | Base path | Auth | Stability |
+    | `x-unifi-api` | Base path | Auth | Stability |
     |---|---|---|---|
     | `integration` | `/proxy/network/integration/v1` | `ApiKey` (local key) | Official, versioned |
     | `controller` | `/proxy/network/api/s/{site}` and `/proxy/network/v2/api/site/{site}` | `ControllerSession` (+ `CsrfToken` on writes) | Undocumented and may change between Network Application releases |
@@ -15,9 +15,9 @@ info:
     | `site_manager` | `https://api.ui.com` | `SiteManagerApiKey` (cloud key) | Official, versioned |
 
     ## Getting started
-    1. **Integration API:** create a key in `https://192.168.1.2/network/default/integrations` and send it as `X-API-KEY`. Call `listLocalSites` first; the returned `id` is `{siteId}` for every other Integration call (see the **Links** on that response).
-    2. **Controller API:** call `localLogin` via `https://192.168.1.2/auth/login`. Keep the `TOKEN` cookie, and echo the `X-CSRF-Token` response header on every state-changing request. `{site}` is the site *name*, normally `default`.
-    3. **Site Manager:** create a key at `https://unifi.ui.com/settings/api-keys` and send it as `X-API-Key` to `api.ui.com`. It is a different key from the Integration API's.
+    1. **Integration API:** create a key in [https://192.168.1.2/network/default/integrations](https://192.168.1.2/network/default/integrations) and send it as `X-API-KEY`. Call `listLocalSites` first; the returned `id` is `{siteId}` for every other Integration call (see the **Links** on that response).
+    2. **Controller API:** call `localLogin` via [https://192.168.1.2/auth/login](https://192.168.1.2/auth/login). Keep the `TOKEN` cookie, and echo the `X-CSRF-Token` response header on every state-changing request. `{site}` is the site *name*, normally `default`.
+    3. **Site Manager:** create a key at [https://unifi.ui.com/settings/api-keys](https://unifi.ui.com/settings/api-keys) and send it as `X-API-Key` to `api.ui.com`. It is a different key from the Integration API's.
 
     ## Conventions
     - Operations that change state carry `x-destructive: true` (shown under each operation). Per the project change-management rule, firewall, VLAN and tunnel changes need a written plan and approval before use.
@@ -26,7 +26,17 @@ info:
     - Examples are placeholders: documentation-range MACs (`00:00:5e:00:53:xx`), RFC 5737 public IPs, invented UUIDs. The console's management address `192.168.1.2` is the common Cloud Key default and is published deliberately.
 
     ## Scope
-    Not applicable to this network and not part of the official APIs: IPsec/site VPN creation via the controller API, LTE backup, DPI and SSL inspection settings (both off), reboot/power-off, Postman scaffolding (`/users`, `/health`, `/rate_limit`, `/info`, `/auth/*`), UI locale asset files, Wi-Fi 6E and UNMS items, and all captured secrets. Legacy firewall rules are listed (read-only, deprecated) for completeness; the site uses the zone-based firewall.
+    Not applicable to this network and not part of the official APIs:
+    - IPsec/site VPN creation via the controller API
+    - LTE backup
+    - DPI
+    - SSL inspection settings (both off)
+    - Reboot/power-off
+    - Postman scaffolding (`/users`, `/health`, `/rate_limit`, `/info`, `/auth/*`)
+    - UI locale asset files
+    - Wi-Fi 6E and UNMS items
+    
+    Legacy firewall rules are listed (read-only, deprecated) for completeness; the site uses the zone-based firewall.
 
     ## Caveats
     - Integration API paths, parameters, enums and required fields are checked against the console's own built-in reference (UniFi Network API 11.1.61, re-checked 2026-12-05; first checked on 11.0.81, `/unifi-api/network` or `/proxy/network/api-docs/integration.json`) and its OpenAPI document (`getIntegrationOpenApi`). Nested types (Wi-Fi security, firewall traffic filters and schedules, ACL filters, IPv4/IPv6 network configuration and so on) are generated from that document.

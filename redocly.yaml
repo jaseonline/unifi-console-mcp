@@ -9,10 +9,10 @@ graphql:
 logo:
   image: src/unifi_console_mcp/assets/unifi-dark.svg
   altText: UniFi Console MCP
-colorMode: 
-  modes: 
-    - 'dark'
-    - 'light'
+colorMode:
+  modes:
+    - "dark"
+    - "light"
 extends:
   - recommended # OpenAPI lint ruleset (the default when no config exists); suppressions in .redocly.lint-ignore.yaml
   - recheck/markdown
@@ -39,4 +39,4 @@ recheck:
       exceptions:
         lines:
           # The LICENSE file name in a link target is not prose; without this it clashes with UK "licence".
-          - '](LICENSE)'
+          - "](LICENSE)"

@@ -20,7 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from typing import Any
+from typing import Any, cast
 
 from unifi_console_mcp.client import UniFiClient
 from unifi_console_mcp.config import Settings
@@ -80,7 +80,7 @@ class Runner:
 
     async def step(
         self, label: str, method: str, path: str, body: Any, list_path: str, ident: str, before: dict, key: str = "_id"
-    ) -> dict | None:
+    ) -> dict:
         status, data = await self.call(method, path, body)
         note = "" if status < 300 else f"  reply: {str(data)[:200]}"
         after = await self.find(list_path, ident, key)
@@ -115,7 +115,7 @@ async def test_static_dns(r: Runner) -> None:
     body = {"record_type": "A", "value": "192.0.2.1", "key": f"{PREFIX}dns.example.home", "enabled": True}
     status, data = await r.call("POST", f"{V2}/static-dns", body)
     print(f"  create -> HTTP {status}")
-    rec = (r.rows(data) or [None])[0]
+    rec: dict | None = next(iter(r.rows(data)), None)
     if not rec or "_id" not in rec:
         rec = next(
             (x for x in r.rows((await r.call("GET", f"{V2}/static-dns"))[1]) if x.get("key") == body["key"]), None
@@ -125,7 +125,7 @@ async def test_static_dns(r: Runner) -> None:
         return
     ident = rec["_id"]
     r.cleanup.append(("static DNS", f"{V2}/static-dns/{ident}"))
-    cur = await r.find(f"{V2}/static-dns", ident)
+    cur = cast(dict, await r.find(f"{V2}/static-dns", ident))
     cur = await r.step(
         "partial: value only", "PUT", f"{V2}/static-dns/{ident}", {"value": "192.0.2.2"}, f"{V2}/static-dns", ident, cur
     )
@@ -152,7 +152,7 @@ async def test_port_forward(r: Runner) -> None:
     }
     status, data = await r.call("POST", f"{L}/rest/portforward", body)
     print(f"  create -> HTTP {status}")
-    rec = (r.rows(data) or [None])[0]
+    rec: dict | None = next(iter(r.rows(data)), None)
     if not rec or "_id" not in rec:
         print("  could not find the created rule; stopping this test")
         return
@@ -176,7 +176,7 @@ async def test_client_group(r: Runner) -> None:
     body = {"name": f"{PREFIX}grp", "members": ["02:00:00:00:00:01", "02:00:00:00:00:02"], "type": "CLIENTS"}
     status, data = await r.call("POST", f"{V2}/network-members-group", body)
     print(f"  create -> HTTP {status}")
-    rec = (r.rows(data) or [None])[0]
+    rec: dict | None = next(iter(r.rows(data)), None)
     if not rec or "id" not in rec:
         print("  could not find the created group; stopping this test")
         return
@@ -208,7 +208,7 @@ async def test_network_list(r: Runner) -> None:
     }
     status, data = await r.call("POST", f"{L}/rest/firewallgroup", body)
     print(f"  create -> HTTP {status}")
-    rec = (r.rows(data) or [None])[0]
+    rec: dict | None = next(iter(r.rows(data)), None)
     if not rec or "_id" not in rec:
         print("  could not find the created list; stopping this test")
         return

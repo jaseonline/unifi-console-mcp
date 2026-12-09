@@ -6,6 +6,7 @@ import importlib.util
 import json
 import uuid
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -20,7 +21,7 @@ class FakeNetwork:
     """In-memory collections. merge=True collections keep omitted fields; others replace the object."""
 
     def __init__(self) -> None:
-        self.store = {
+        self.store: dict[str, tuple[dict[Any, Any], bool, str, bool]] = {
             f"{V2}/static-dns": ({}, True, "_id", False),
             f"{L}/rest/portforward": ({}, True, "_id", True),
             f"{V2}/network-members-group": ({}, False, "id", False),
@@ -44,7 +45,7 @@ class FakeNetwork:
         for base, (items, merge, idkey, legacy) in self.store.items():
             if path == base or path.startswith(base + "/"):
                 ident = path[len(base) + 1 :] or None
-                body = json.loads(request.content) if request.content else None
+                body: Any = json.loads(request.content) if request.content else None
                 wrap = (lambda x: {"meta": {"rc": "ok"}, "data": x}) if legacy else (lambda x: x)
                 if method == "GET" and ident is None:
                     return httpx.Response(200, json=wrap(list(items.values())))
