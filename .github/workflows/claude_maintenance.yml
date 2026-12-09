@@ -15,6 +15,6 @@ jobs:
       issues: write
       pull-requests: write
       id-token: write
-    uses: jaseonline/repo-template/.github/workflows/reusable-claude-maintenance.yml@3601d4592c84604cf9a5cc6c0ee23fe7c9e4475d # v1.7.1
+    uses: jaseonline/repo-template/.github/workflows/reusable-claude-maintenance.yml@7d8fa67ea5e59f78f71c71bd3f2440265c0bba25 # v1.8.1
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
