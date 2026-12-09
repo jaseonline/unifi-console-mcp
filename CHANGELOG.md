@@ -6,8 +6,8 @@ All notable changes to this project. Versions follow `__version__` in `src/unifi
 
 - The weekly maintenance workflow calls `jaseonline/repo-template`'s reusable workflow, which now checks Python
   dependencies with `uv` and audits `uv.lock` with `pip-audit` instead of assuming npm. The public repo's copy calls
-  the same reusable workflow. Its allowed tools are limited to the commands the prompt names (repo-template
-  v1.5.0).
+  the same reusable workflow. It may run only the commands the prompt names, and refuses anything else
+  (repo-template v1.7.1).
 - New typed write tools built from UI captures: `unifi_console_nat_rule` (custom NAT rules: masquerade, source NAT
   and destination NAT, source and destination filters, NAT exemptions) and `unifi_console_port_automation` (apply a
   port profile when a device of a chosen vendor or MAC OUI connects to chosen switch ports). Both are tier C. New NAT
