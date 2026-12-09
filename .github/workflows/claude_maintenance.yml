@@ -1,39 +1,20 @@
 name: Claude Weekly Maintenance
+
 on:
   schedule:
     - cron: "0 0 * * 0" # Every Sunday at midnight
   workflow_dispatch: # Manual trigger option
 
+permissions:
+  contents: read
+
 jobs:
   maintenance:
-    runs-on: ubuntu-24.04
     permissions:
       contents: write
       issues: write
       pull-requests: write
       id-token: write
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      - uses: anthropics/claude-code-action@6d5ae526d25ce88daa2200be073e1a373167f064
-        with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          prompt: |
-            REPO: ${{ github.repository }}
-
-            Perform weekly repository maintenance:
-
-            1. Check for outdated dependencies in package.json
-            2. Scan for security vulnerabilities using `npm audit`
-            3. Review open issues older than 90 days
-            4. Check for TODO comments in recent commits
-            5. Verify README.md examples still work
-
-            Create a single issue summarizing any findings.
-            If critical security issues are found, also comment on open PRs.
-
-          claude_args: |
-            --allowedTools "Read,Bash(npm:*),Bash(gh issue:*),Bash(git:*)"
+    uses: jaseonline/repo-template/.github/workflows/reusable-claude-maintenance.yml@b1f32ccd173c0a586a4e601fe19ba7af88a54f55 # v1.4.0
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
