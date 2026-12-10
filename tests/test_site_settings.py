@@ -144,6 +144,63 @@ async def test_syslog_rejects_bad_values(make_session, args, needle):
     assert any(needle in e for e in pre["errors"]) and net.posts == []
 
 
+LIVE_CONTENTS = ["admin_activity", "client", "gateway", "access_points", "switches", "firewall_default_policy"]
+
+
+def live_syslog() -> FakeSettings:
+    """Network 11.1 stores categories the UI shows but the original capture did not (seen live 2026-12-09)."""
+    net = FakeSettings()
+    net.groups["rsyslogd"]["contents"] = list(LIVE_CONTENTS)
+    return net
+
+
+async def test_syslog_write_without_contents_is_not_blocked_by_stored_categories(make_session):
+    net = live_syslog()
+    async with make_session(net) as (c, _):
+        pre, out = await apply(c, "unifi_console_syslog", {"debug": True})
+    assert not pre["errors"] and out["verified"] is True
+    assert net.posts[0][1]["contents"] == LIVE_CONTENTS
+
+
+async def test_syslog_contents_that_drops_stored_categories_is_refused(make_session):
+    net = live_syslog()
+    async with make_session(net) as (c, _):
+        pre = await call(c, "unifi_console_syslog", {"contents": ["admin_activity", "client", "vpn"]})
+    err = " ".join(pre["errors"])
+    assert "firewall_default_policy" in err and "gateway" in err and "acknowledge_removal" in err
+    assert net.posts == []
+
+
+async def test_syslog_acknowledged_removal_applies_and_rollback_carries_the_acknowledgement(make_session):
+    net = live_syslog()
+    async with make_session(net) as (c, _):
+        pre, out = await apply(
+            c, "unifi_console_syslog", {"contents": ["admin_activity", "client"], "acknowledge_removal": True}
+        )
+    assert any("stops sending" in w for w in pre["warnings"])
+    assert net.posts[0][1]["contents"] == ["admin_activity", "client"]
+    assert out["rollback"]["changes"]["contents"] == LIVE_CONTENTS
+    assert "acknowledge_removal" not in out["rollback"]
+
+
+async def test_syslog_adding_a_category_keeps_the_rest_and_its_rollback_is_acknowledged(make_session):
+    net = FakeSettings()
+    async with make_session(net) as (c, _):
+        _, out = await apply(
+            c, "unifi_console_syslog", {"contents": ["admin_activity", "client", "critical", "firewall_default_policy"]}
+        )
+    assert net.posts[0][1]["contents"][-1] == "firewall_default_policy"
+    assert out["rollback"]["acknowledge_removal"] is True
+
+
+async def test_syslog_accepts_a_category_the_console_already_holds_even_if_unknown(make_session):
+    net = FakeSettings()
+    net.groups["rsyslogd"]["contents"] = ["client", "future_category"]
+    async with make_session(net) as (c, _):
+        pre = await call(c, "unifi_console_syslog", {"contents": ["client", "future_category", "vpn"]})
+    assert not pre["errors"], pre
+
+
 async def test_retention_preview_hides_the_rest_and_the_write_keeps_it(make_session):
     net = FakeSettings()
     async with make_session(net) as (c, tmp):

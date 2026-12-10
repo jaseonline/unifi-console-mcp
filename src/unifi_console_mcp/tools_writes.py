@@ -6,7 +6,9 @@ from mcp.server.mcpserver import MCPServer
 
 from .api import Api
 from .entities import (
+    ap_radio,
     app_block,
+    channel_ai,
     client,
     client_command,
     client_group,
@@ -52,6 +54,8 @@ def register(mcp: MCPServer, api: Api) -> WriteEngine:
     logging_levels.register(mcp, engine)
     firewall_policy.register(mcp, engine)
     switch_port.register(mcp, engine)
+    ap_radio.register(mcp, engine)
+    channel_ai.register(mcp, engine)
     wifi.register(mcp, engine)
     network.register(mcp, engine)
     wan.register(mcp, engine)

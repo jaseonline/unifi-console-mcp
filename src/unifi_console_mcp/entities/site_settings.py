@@ -6,7 +6,10 @@ rsyslogd, captured 2026-10-18 (`rsyslogd.har`): the UI writes `enabled`, `this_c
 `debug`, `log_all_contents`, `contents[]` (admin_activity, client, critical, device, security_detections, triggers, updates,
 vpn), `netconsole_enabled`, `netconsole_host`, `netconsole_port` and the same host and port again as `ip` and `port`
 (strings). The reply is the whole group. The UI leaves `contents` out when `log_all_contents` is true; this tool sends what is
-stored, which has not been tested against the console for that combination.
+stored, which has not been tested against the console for that combination. Network 11.1 also stores `gateway`,
+`access_points`, `switches` and `firewall_default_policy` (seen live 2026-12-09, with firewall logging set on 12-08). A
+category the console already holds is always accepted, so a new firmware category cannot lock the tool out. `contents`
+replaces the whole list, so a write that would drop a stored category is refused unless `acknowledge_removal=true`.
 
 super_mgmt, captured 2026-10-18 (`data-retention.har`): one whole-object write that also carries auto-backup, analytics and a
 Google Maps key. Only the retention fields are offered here; everything else is sent back exactly as read, and the key is
@@ -19,6 +22,8 @@ from __future__ import annotations
 import ipaddress
 import json
 import re
+from dataclasses import replace
+from functools import partial
 from typing import Any, Literal
 
 from mcp.server.mcpserver import MCPServer
@@ -26,12 +31,25 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..api import error_text
 from ..client import UniFiError
-from ..writes import EntitySpec, Findings, WriteEngine
+from ..writes import EntitySpec, Findings, Plan, WriteEngine
 
 SYSLOG_KEY, SYSLOG_TOOL = "syslog", "unifi_console_syslog"
 RETENTION_KEY, RETENTION_TOOL = "data_retention", "unifi_console_data_retention"
 
-CONTENTS = ("admin_activity", "client", "critical", "device", "security_detections", "triggers", "updates", "vpn")
+CONTENTS = (
+    "access_points",
+    "admin_activity",
+    "client",
+    "critical",
+    "device",
+    "firewall_default_policy",
+    "gateway",
+    "security_detections",
+    "switches",
+    "triggers",
+    "updates",
+    "vpn",
+)
 SYSLOG_BODY_KEYS = (
     "key",
     "enabled",
@@ -79,13 +97,29 @@ def syslog_prepare(action: str, before: dict[str, Any] | None, changes: dict[str
 
 
 def syslog_validate(
-    action: str, before: dict[str, Any] | None, after: dict[str, Any], others: list[dict[str, Any]]
+    action: str,
+    before: dict[str, Any] | None,
+    after: dict[str, Any],
+    others: list[dict[str, Any]],
+    acknowledge_removal: bool = False,
 ) -> Findings:
     f = Findings()
     b = before or {}
-    bad = [c for c in after.get("contents") or [] if c not in CONTENTS]
+    stored = [str(c) for c in b.get("contents") or []]
+    # A category the console already holds is valid by definition, even one this tool has not seen yet.
+    bad = [c for c in after.get("contents") or [] if c not in CONTENTS and c not in stored]
     if bad:
         f.errors.append(f"Unknown content type(s): {', '.join(bad)}. Choose from: {', '.join(CONTENTS)}.")
+    if not after.get("log_all_contents"):
+        kept = set(after.get("contents") or [])
+        dropped = [c for c in stored if c not in kept]
+        if dropped and not acknowledge_removal:
+            f.errors.append(
+                f"contents replaces the whole list, and this one drops {', '.join(dropped)}, which the console sends now. "
+                "Add them to contents to keep them, or repeat with acknowledge_removal=true to stop sending them."
+            )
+        elif dropped:
+            f.warnings.append(f"Acknowledged: the console stops sending {', '.join(dropped)}.")
     if after.get("netconsole_enabled"):
         host = str(after.get("netconsole_host") or "")
         try:
@@ -127,6 +161,17 @@ def syslog_validate(
     return f
 
 
+def syslog_rollback(plan: Plan, new_id: str | None) -> dict[str, Any] | None:
+    """The default restore, plus acknowledge_removal when putting the old list back drops a category the change added."""
+    b = plan.before or {}
+    restore = {k: b.get(k) for k in plan.changes if k in b}
+    out: dict[str, Any] = {"action": "update", "target": plan.ident, "changes": restore}
+    added = set((plan.after or {}).get("contents") or []) - set(b.get("contents") or [])
+    if "contents" in restore and added and not b.get("log_all_contents"):
+        out["acknowledge_removal"] = True
+    return out
+
+
 SYSLOG_SPEC = EntitySpec(
     key=SYSLOG_KEY,
     label="syslog setting",
@@ -138,6 +183,7 @@ SYSLOG_SPEC = EntitySpec(
     name_field="key",
     prepare=syslog_prepare,
     validate=syslog_validate,
+    rollback=syslog_rollback,
     singleton=True,
     list_path_params={"key": "rsyslogd"},
     fixed_path_params={"key": "rsyslogd"},
@@ -162,6 +208,10 @@ class SyslogInput(BaseModel):
         default=None, description=f"Categories to send: {', '.join(CONTENTS)}. Replaces the list."
     )
     log_all_contents: bool | None = Field(default=None, description="Send every category instead of the contents list.")
+    acknowledge_removal: bool = Field(
+        default=False,
+        description="Needed when contents leaves out a category the console sends now (contents replaces the list).",
+    )
     this_controller: bool | None = Field(default=None, description="Also keep the logs on the console itself.")
     this_controller_encrypted_only: bool | None = Field(
         default=None, description="Encrypted transport only for the console copy."
@@ -332,14 +382,15 @@ def register(mcp: MCPServer, engine: WriteEngine) -> None:
         call again with the same fields plus confirm=true and that fingerprint to apply. Fields: enabled, netconsole_enabled,
         netconsole_host, netconsole_port, contents, log_all_contents, this_controller, this_controller_encrypted_only, debug.
         The host and port are also written to ip and port as the UI does. Changing or stopping the destination ends the feed
-        to the current receiver, and the preview says so. Applying is refused when the server is read-only (UNIFI_CONSOLE_READ_ONLY=true). The group is read back and verified. Every write is journalled.
+        to the current receiver, and the preview says so. contents replaces the whole list: leaving out a category the console
+        sends now is refused unless acknowledge_removal=true. Categories the console already holds are always accepted. Applying is refused when the server is read-only (UNIFI_CONSOLE_READ_ONLY=true). The group is read back and verified. Every write is journalled.
         """
         try:
             changes = params.changes()
             if not changes:
                 return json.dumps({"ok": False, "error": "Nothing to change: pass at least one syslog field."})
             result = await engine.execute(
-                SYSLOG_SPEC,
+                replace(SYSLOG_SPEC, validate=partial(syslog_validate, acknowledge_removal=params.acknowledge_removal)),
                 action="update",
                 target=params.target,
                 changes=changes,

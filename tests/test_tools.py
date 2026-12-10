@@ -49,6 +49,8 @@ EXPECTED = {
     "unifi_console_traffic_route",
     "unifi_console_nat_rule",
     "unifi_console_port_automation",
+    "unifi_console_ap_radio",
+    "unifi_console_channel_ai",
 }
 SITE = "/proxy/network/v2/api/site/default"
 MAC = "aa:bb:cc:dd:ee:ff"
@@ -110,6 +112,8 @@ async def test_tool_list_and_annotations(open_session):
             "unifi_console_traffic_route",
             "unifi_console_nat_rule",
             "unifi_console_port_automation",
+            "unifi_console_ap_radio",
+            "unifi_console_channel_ai",
         }
         for name in EXPECTED - writers:
             assert tools[name].annotations.read_only_hint is True, name

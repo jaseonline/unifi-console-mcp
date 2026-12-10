@@ -59,6 +59,13 @@ Findings from live testing on a Cloud Key Gen2 Plus running Network 11.0.81 (Oct
 
 * Editing a network makes the gateway re-provision (about 20 seconds).
 * DHCP DNS servers are the keys `dhcpd_dns_1` to `dhcpd_dns_4`.
+* **Verified live** (Network 11.1.61, 2026-12-10): `dhcpdv6_dns_auto` is the UI's IPv6 "Auto DNS Server" switch. With it false the UI lists `dhcpdv6_dns_1` onwards as the DNS servers; set back to true, the stored addresses stay but are not used.
+* On that console the gateway re-provisioned for about 30 seconds after a network edit (state 5, then 1). That is as long as the default health-guard window, so the guard reported the gateway as lost and restored the change; with a 120 second window (`UNIFI_CONSOLE_DNS_PROBE_WINDOW`) the same change passed. The guard now waits for a device that is still provisioning (state 5) when the window ends, for up to `UNIFI_CONSOLE_PROVISION_WAIT` seconds (default 120), so the change is no longer restored.
+
+## Access point radios and switch ports
+
+* **Verified live** (2026-12-10): a `PUT rest/device/{_id}` carrying only `radio_table` (write-shaped entries) changes one radio's transmit power and leaves the other radio as it was. The access point re-provisions for about 20 seconds.
+* The console stores a port disabled in the UI with `forward: "disabled"` as well as the empty native network and `block_all`. A disable sent without `forward` is stored with `forward: "disabled"` added; an enable without it gets `forward: "native"` (with `block_all`). An empty `excluded_networkconf_ids` is not stored, so the tool's read-back allows for it. Verified on an unused port, enabled and disabled again; its saved settings ended identical to the start.
 
 ## Firewall policies
 

@@ -13,7 +13,11 @@ They use the same gates, lock, journal and two-step fingerprint, under the `devi
   * locate / unlocate (tier A): flash the LED. Gated, but no fingerprint is needed.
   * restart (tier B for a leaf access point, tier C for a switch, the gateway or anything with devices behind it).
   * enable (tier B). disable (tier C).
-  * update (tier B; tier C when the management network or IP changes). A whitelist of fields only.
+  * update (tier B; tier C when the management network or IP, or a switch's STP version, changes). A whitelist of fields only.
+    A switch's STP version, jumbo frames and flow control are sent as the device settings panel sends them
+    (`stp_version`, `jumboframe_enabled`, `flowctrl_enabled`). They take effect only on a switch listed in the
+    `global_switch` setting's `switch_exclusions` (the UI's per-device override); for any other switch the site-wide
+    setting decides, and the preview says so. Seen live 2026-12-10: all three switches excluded.
   * adopt (tier B): only a device the console lists as not adopted.
   * remove (tier C): forgets the device. Needs approval_note and acknowledge_removal=true; there is no undo short of re-adopting.
 The device running the console (matched by IP) is refused for everything except locate. Firmware updates are not offered.
@@ -63,6 +67,9 @@ STABLE = (
     "snmp_contact",
     "snmp_location",
     "stp_priority",
+    "stp_version",
+    "jumboframe_enabled",
+    "flowctrl_enabled",
     "mgmt_network_id",
     "config_network",
 )
@@ -72,6 +79,9 @@ UPDATE_FIELDS = (
     "snmp_contact",
     "snmp_location",
     "stp_priority",
+    "stp_version",
+    "jumbo_frames",
+    "flow_control",
     "management_network",
     "ip_mode",
     "ip",
@@ -81,6 +91,9 @@ UPDATE_FIELDS = (
     "dns2",
 )
 NETWORK_FIELDS = frozenset({"management_network", "ip_mode", "ip", "netmask", "gateway", "dns1", "dns2"})
+# Switch-wide fields that the site's global_switch setting overrides unless the switch is excluded from it.
+SWITCH_FIELDS = {"stp_version": "stp_version", "jumbo_frames": "jumboframe_enabled", "flow_control": "flowctrl_enabled"}
+STP_VERSIONS = ("stp", "rstp")
 
 
 async def _sleep(seconds: float) -> None:  # a seam for tests
@@ -257,6 +270,7 @@ def plan_update(
     console_ip: str | None,
     errors: list[str],
     warnings: list[str],
+    global_switch: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The partial body for rest/device/{id}: changed fields only."""
     bad = set(f) - set(UPDATE_FIELDS)
@@ -297,6 +311,40 @@ def plan_update(
                 f"Changing the spanning-tree priority ({row.get('stp_priority')} -> {v}) can re-elect the STP root and briefly "
                 "block ports. The lowest priority wins the root; check the Sonos/STP notes before lowering it."
             )
+    for k_in, k_out in SWITCH_FIELDS.items():
+        if k_in not in f:
+            continue
+        v = f[k_in]
+        if kind != "switch":
+            errors.append(f"{k_in} only applies to a switch.")
+        elif k_in == "stp_version" and v not in STP_VERSIONS:
+            errors.append(f"stp_version must be one of {', '.join(STP_VERSIONS)}.")
+        elif k_in != "stp_version" and not isinstance(v, bool):
+            errors.append(f"{k_in} must be true or false.")
+        elif v != row.get(k_out):
+            body[k_out] = v
+    if kind == "switch" and set(SWITCH_FIELDS.values()) & set(body):
+        if "stp_version" in body:
+            warnings.append(
+                f"Changing the spanning-tree version ({row.get('stp_version')} -> {body['stp_version']}) makes this switch "
+                "recompute its topology: ports block and re-learn for up to about 30 seconds with STP, a few with RSTP. "
+                "Switches on the same network should normally run the same version."
+            )
+        if body.get("jumboframe_enabled") is True:
+            warnings.append(
+                "Jumbo frames only help if every device on the path supports them; a mismatch shows up as stalled large transfers."
+            )
+        if global_switch is None:
+            warnings.append(
+                "The site-wide switch settings could not be read, so it is not known whether they override this switch."
+            )
+        else:
+            excluded = {_lower(m) for m in global_switch.get("switch_exclusions") or []}
+            if _lower(row.get("mac")) not in excluded:
+                warnings.append(
+                    f"{row.get('name')} is not excluded from the site-wide switch settings, so those decide its STP version, "
+                    "jumbo frames and flow control; this change is stored but may not take effect."
+                )
     if "management_network" in f:
         n = _net([x for x in nets if x.get("purpose") != "wan"], str(f["management_network"]))
         if n is None:
@@ -319,7 +367,7 @@ def plan_update(
 
 
 def _update_tier(body: dict[str, Any], kind: str) -> str:
-    return "C" if kind == "gateway" or {"mgmt_network_id", "config_network"} & set(body) else "B"
+    return "C" if kind == "gateway" or {"mgmt_network_id", "config_network", "stp_version"} & set(body) else "B"
 
 
 # ----------------------------------------------------------------------------------------------- planning
@@ -331,6 +379,7 @@ def build_plan(
     basic: list[dict[str, Any]],
     nets: list[dict[str, Any]],
     console_ip: str | None,
+    global_switch: dict[str, Any] | None = None,
 ) -> DPlan:
     if action not in ACTIONS:
         raise UniFiError(f"action must be one of: {', '.join(ACTIONS)}.")
@@ -450,7 +499,7 @@ def build_plan(
         )
 
     if action == "update":
-        body = plan_update(row, fields, rows, nets, console_ip, errors, warnings)
+        body = plan_update(row, fields, rows, nets, console_ip, errors, warnings, global_switch)
         tier = _update_tier(body, kind)
         if kind == "gateway":
             warnings.append(
@@ -522,6 +571,10 @@ def rollback_for(plan: DPlan) -> dict[str, Any] | None:
                 )
             elif k == "stp_priority":
                 args["stp_priority"] = int(cur.get("stp_priority") or 32768)
+            elif k in SWITCH_FIELDS.values():
+                friendly = next(f for f, b in SWITCH_FIELDS.items() if b == k)
+                if cur.get(k) is not None:
+                    args[friendly] = cur.get(k)
             else:
                 args[k] = cur.get(k) if cur.get(k) is not None else ""
         return {"tool": TOOL, "arguments": args}
@@ -638,7 +691,14 @@ async def run(
             if action == "update" and "management_network" in fields
             else []
         )
-        plan = build_plan(action, target, fields, rows, basic, nets, console_ip)
+        global_switch = None
+        if action == "update" and set(SWITCH_FIELDS) & set(fields):
+            try:
+                gs = await engine._read_list("getSiteSetting", {"key": "global_switch"})
+                global_switch = gs[0] if gs else None
+            except Exception:  # noqa: BLE001 - the preview says the override could not be checked
+                global_switch = None
+        plan = build_plan(action, target, fields, rows, basic, nets, console_ip, global_switch)
         op = engine.api.registry.get(plan.op)
         path = op.build_path(dict(plan.path_params), engine.api.settings.site)
         fp = hashlib.sha256(
@@ -777,6 +837,11 @@ class DeviceInput(BaseModel):
     stp_priority: int | None = Field(
         default=None, description="update, switches: STP priority, a multiple of 4096 (0 to 61440)."
     )
+    stp_version: Literal["stp", "rstp"] | None = Field(
+        default=None, description="update (tier C), switches: spanning-tree version."
+    )
+    jumbo_frames: bool | None = Field(default=None, description="update, switches: jumbo frames.")
+    flow_control: bool | None = Field(default=None, description="update, switches: flow control.")
     management_network: str | None = Field(
         default=None, description="update (tier C): management network, by name or id."
     )
@@ -828,8 +893,9 @@ def register(mcp: MCPServer, engine: WriteEngine) -> None:
         Two steps, always: confirm=false returns a read-only preview (the device, the request, warnings, what depends on it, a
         fingerprint); call again with the same fields plus confirm=true and that fingerprint to apply. locate/unlocate flash the LED
         (tier A, no fingerprint). restart is a hard restart and is tier C for a switch, the gateway or anything with devices behind it.
-        enable is tier B; disable is tier C. update changes only the fields you pass (name, LED, SNMP, STP priority; the management
-        network and IP are tier C). adopt takes a device the console lists as not adopted. remove forgets a device: tier C, needs
+        enable is tier B; disable is tier C. update changes only the fields you pass (name, LED, SNMP, STP priority; on a switch jumbo
+        frames and flow control; the STP version, management network and IP are tier C). The switch settings take effect only on a
+        switch excluded from the site-wide switch settings; the preview says when they are not. adopt takes a device the console lists as not adopted. remove forgets a device: tier C, needs
         acknowledge_removal=true and has no undo short of adopting it again. Tier C actions also need approval_note. The device running
         the console is refused (except locate). Firmware updates are not offered. Applying is refused when the server is read-only (UNIFI_CONSOLE_READ_ONLY=true). Every action is journalled and read back where the console shows a result.
         """

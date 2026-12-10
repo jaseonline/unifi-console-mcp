@@ -17,14 +17,28 @@ if one that was connected is not connected any more, the previous array is put b
 cannot see a problem that only shows up later (for example a PoE-off access point is noticed only after the controller's own
 timeout), so the protections above carry most of the weight.
 
-Not offered (values or meaning not yet confirmed on this console): STP edge mode, port profiles, port security, 802.1X, egress
-rate limits, the forwarding mode, tagged-VLAN management other than blocking networks on an entry already in `customize` mode.
+STP Uplink (`stp_uplink`), STP edge (`stp_edge_state`: auto, enabled, disabled) and storm control by level
+(`stormctrl_type: level` with `stormctrl_<kind>_level` percentages) are written as the UI saves them in `port-management.har`
+(2026-12-02); `enabled` for edge comes from the port profile capture. All three are risky on uplink and infrastructure ports.
+
+Disable and enable (captured 2026-12-10, `port-disabled.har`): the UI disables a port by saving its entry with
+`native_networkconf_id: ""`, `tagged_vlan_mgmt: block_all`, `port_security_enabled: true` with an empty MAC list,
+`excluded_networkconf_ids: []` and no `forward` key; the console then stores `forward: disabled`. The UI's re-enable sets
+the network back but tagging to `auto` (every VLAN), whatever it was before, so `enabled=true` here needs the native
+network and the tagging (`allow_all` or `block_all`) explicitly, and the rollback of a disable puts back what was there.
+Disabling is refused outright on uplink and infrastructure ports (no acknowledgement unlocks it), on a port that uses a
+port profile, and on a port whose tagging or port security this tool could not restore (custom tagging, a MAC list).
+
+Not offered (values or meaning not yet confirmed on this console): port profiles, port security, 802.1X,
+egress rate limits, the forwarding mode, tagged-VLAN management other than blocking networks on an entry already in
+`customize` mode.
 
 Port profiles (captured 2026-12-02): a port that uses a profile has a short entry, `port_idx`, `name`, `poe_mode`,
 `setting_preference: auto` and `portconf_id`, and the profile supplies everything else. Only `name` and `poe_mode`, which
 the UI also sets on such an entry, are changed here; anything else is refused, because the profile would override it and
-the change would look applied without taking effect. Storm control saved as `stormctrl_type: level` (percentages, set by
-the UI) is likewise not given rates here: the switch would ignore them.
+the change would look applied without taking effect. Storm control saved as `stormctrl_type: level` takes levels, and one
+saved as `rate` takes rates: the switch ignores the other kind, so a value of the wrong kind is refused unless
+`storm_control.mode` switches the port over in the same call.
 """
 
 from __future__ import annotations
@@ -59,6 +73,10 @@ FRIENDLY = (
     "storm_control",
     "keepalive",
     "lldpmed",
+    "stp_uplink",
+    "stp_edge",
+    "enabled",
+    "tagged_vlans",
     "reset",
 )
 STORM = {"broadcast": "bcast", "multicast": "mcast", "unicast": "ucast"}
@@ -76,9 +94,17 @@ RISKY = frozenset(
         "stormctrl_bcast_rate",
         "stormctrl_mcast_rate",
         "stormctrl_ucast_rate",
+        "stormctrl_bcast_level",
+        "stormctrl_mcast_level",
+        "stormctrl_ucast_level",
+        "stormctrl_type",
+        "stp_uplink",
+        "stp_edge_state",
     }
 )
 MAX_RATE = 100000
+EDGE_STATES = ("auto", "enabled", "disabled")
+TAGGING = {"allow_all": "auto", "block_all": "block_all"}
 # What the UI itself sets on the short entry of a port that uses a port profile (see the module docstring).
 PROFILE_FIELDS = frozenset({"name", "poe_mode"})
 GUARD_TEXT = (
@@ -134,6 +160,28 @@ def _profile_name(profiles: list[dict[str, Any]], profile_id: str) -> str:
 
 def _port_row(device: dict[str, Any], idx: int) -> dict[str, Any] | None:
     return next((p for p in device.get("port_table") or [] if int(p.get("port_idx", -1)) == idx), None)
+
+
+def is_disabled(e: dict[str, Any] | None) -> bool:
+    """A port the console holds as disabled (`forward: disabled`), or one saved the way the UI disables it."""
+    if not e:
+        return False
+    if e.get("forward"):
+        return e.get("forward") == "disabled"
+    return (
+        e.get("native_networkconf_id") == ""
+        and e.get("tagged_vlan_mgmt") == "block_all"
+        and bool(e.get("port_security_enabled"))
+        and not e.get("port_security_mac_address")
+    )
+
+
+def _tagging_of(e: dict[str, Any]) -> str | None:
+    """allow_all or block_all for an enabled entry, None for anything this tool cannot put back."""
+    t = e.get("tagged_vlan_mgmt")
+    if t is None:
+        t = {"all": "auto", "native": "block_all"}.get(str(e.get("forward")))
+    return next((k for k, v in TAGGING.items() if v == t), None)
 
 
 def _net(nets: list[dict[str, Any]], ref: str) -> dict[str, Any] | None:
@@ -281,6 +329,16 @@ def prepare_ctx(
         return {"port_overrides": arr}
     if not wanted:
         raise UniFiError("Nothing to change: pass at least one setting besides port.")
+    if "enabled" in wanted:
+        return _enable_or_disable(before, idx, arr, pos, wanted, nets, ctx)
+    if "tagged_vlans" in wanted:
+        raise UniFiError("tagged_vlans is only taken with enabled=true, when a disabled port is switched back on.")
+    if pos is not None and is_disabled(arr[pos]):
+        beyond = sorted(set(wanted) - {"name"})
+        if beyond:
+            raise UniFiError(
+                f"Port {idx} is disabled; switch it on first with enabled=true (only the name can change while it is off)."
+            )
     if pos is None:
         native = None
         if "native_network" in wanted:
@@ -342,28 +400,163 @@ def prepare_ctx(
     ):
         if k_in in wanted:
             e[k_out] = bool(wanted[k_in])
+    if "stp_uplink" in wanted:
+        e["stp_uplink"] = bool(wanted["stp_uplink"])
+    if "stp_edge" in wanted:
+        if wanted["stp_edge"] not in EDGE_STATES:
+            raise UniFiError(f"stp_edge must be one of {', '.join(EDGE_STATES)}.")
+        e["stp_edge_state"] = wanted["stp_edge"]
     if "storm_control" in wanted:
-        sc = wanted["storm_control"]
-        for kind, short in STORM.items():
-            cfg = sc.get(kind)
-            if cfg is None:
-                continue
-            if set(cfg) - {"enabled", "rate"}:
-                raise UniFiError(f"storm_control.{kind} takes enabled and rate only.")
-            if "enabled" in cfg:
-                e[f"stormctrl_{short}_enabled"] = bool(cfg["enabled"])
-            if "rate" in cfg:
-                if e.get("stormctrl_type") == "level":
-                    raise UniFiError(
-                        f"Port {idx} sets storm control by level (a share of the link), not by rate, so a rate would be "
-                        "ignored. Change the thresholds in the UI; enabled can still be switched here."
-                    )
-                if not isinstance(cfg["rate"], int) or not 1 <= cfg["rate"] <= MAX_RATE:
-                    raise UniFiError(f"storm_control.{kind}.rate must be a whole number from 1 to {MAX_RATE}.")
-                e[f"stormctrl_{short}_rate"] = cfg["rate"]
-        e.setdefault("stormctrl_type", "rate")
+        _storm(e, idx, wanted["storm_control"])
     arr[pos] = e
     return {"port_overrides": arr}
+
+
+def _enable_or_disable(
+    before: dict[str, Any],
+    idx: int,
+    arr: list[dict[str, Any]],
+    pos: int | None,
+    wanted: dict[str, Any],
+    nets: list[dict[str, Any]],
+    ctx: dict[str, list[dict[str, Any]]],
+) -> dict[str, Any]:
+    on = bool(wanted["enabled"])
+    beyond = sorted(set(wanted) - {"enabled", "name", "native_network", "tagged_vlans"})
+    if beyond:
+        raise UniFiError(f"enabled takes only name, native_network and tagged_vlans with it, not {', '.join(beyond)}.")
+    if pos is None:
+        if on:
+            raise UniFiError(f"Port {idx} has no saved settings, so it is not disabled; there is nothing to enable.")
+        native = _default_native(before, nets)
+        if not native:
+            raise UniFiError(f"Port {idx} has no saved settings and the switch's own network could not be worked out.")
+        arr.append(new_entry(idx, before, native))
+        pos = len(arr) - 1
+    e = arr[pos]
+    if e.get("portconf_id"):
+        raise UniFiError(
+            f"Port {idx} uses the port profile {_profile_name(ctx.get('profiles', []), e['portconf_id'])}; it is not "
+            "switched on or off here. Change it in the UI."
+        )
+    if "name" in wanted:
+        name = str(wanted["name"]).strip()
+        if not name or len(name) > 64:
+            raise UniFiError("name must be 1 to 64 characters.")
+        e["name"] = name
+    if not on:
+        if "native_network" in wanted or "tagged_vlans" in wanted:
+            raise UniFiError("native_network and tagged_vlans are only taken with enabled=true.")
+        if is_disabled(e):
+            if "name" not in wanted:
+                raise UniFiError(f"Port {idx} is already disabled; there is nothing to change.")
+            arr[pos] = e
+            return {"port_overrides": arr}
+        if _tagging_of(e) is None:
+            raise UniFiError(
+                f"Port {idx} uses custom VLAN tagging ({e.get('tagged_vlan_mgmt') or e.get('forward')}), which this tool "
+                "could not put back after a disable. Disable it in the UI."
+            )
+        if e.get("port_security_enabled") or e.get("port_security_mac_address"):
+            raise UniFiError(
+                f"Port {idx} has port security on; disabling clears its MAC list, which this tool could not put back. "
+                "Disable it in the UI."
+            )
+        e.pop("forward", None)
+        e.update(
+            {
+                "native_networkconf_id": "",
+                "tagged_vlan_mgmt": "block_all",
+                "excluded_networkconf_ids": [],
+                "port_security_enabled": True,
+                "port_security_mac_address": [],
+            }
+        )
+        arr[pos] = e
+        return {"port_overrides": arr}
+    if not is_disabled(e):
+        if "native_network" in wanted or "tagged_vlans" in wanted:
+            raise UniFiError(
+                f"Port {idx} is already on; change its native network with native_network alone (without enabled)."
+            )
+        if "name" not in wanted:
+            raise UniFiError(f"Port {idx} is already enabled; there is nothing to change.")
+        arr[pos] = e
+        return {"port_overrides": arr}
+    if "native_network" not in wanted or "tagged_vlans" not in wanted:
+        raise UniFiError(
+            "enabled=true needs native_network and tagged_vlans (allow_all or block_all): the UI's own re-enable tags "
+            "every VLAN, so nothing is assumed here."
+        )
+    n = _net(nets, str(wanted["native_network"]))
+    if not n:
+        raise UniFiError(
+            f"native_network '{wanted['native_network']}' is not a network on this console (names are matched exactly)."
+        )
+    if wanted["tagged_vlans"] not in TAGGING:
+        raise UniFiError("tagged_vlans must be allow_all or block_all.")
+    e.pop("forward", None)
+    e.update(
+        {
+            "native_networkconf_id": str(n["_id"]),
+            "tagged_vlan_mgmt": TAGGING[wanted["tagged_vlans"]],
+            "excluded_networkconf_ids": [],
+            "port_security_enabled": False,
+            "port_security_mac_address": [],
+        }
+    )
+    arr[pos] = e
+    return {"port_overrides": arr}
+
+
+def _storm(e: dict[str, Any], idx: int, sc: dict[str, Any]) -> None:
+    """Apply storm_control to one entry. Rates and levels are separate fields; the switch reads only the kind that
+    stormctrl_type names, so a value of the other kind is refused unless mode switches the port over."""
+    current = e.get("stormctrl_type") or "rate"
+    mode = sc.get("mode")
+    if mode is not None and mode not in ("rate", "level"):
+        raise UniFiError("storm_control.mode must be rate or level.")
+    effective = mode or current
+    for kind, short in STORM.items():
+        cfg = sc.get(kind)
+        if cfg is None:
+            continue
+        if set(cfg) - {"enabled", "rate", "level"}:
+            raise UniFiError(f"storm_control.{kind} takes enabled, rate and level only.")
+        if "rate" in cfg and "level" in cfg:
+            raise UniFiError(f"storm_control.{kind}: give a rate or a level, not both.")
+        if "enabled" in cfg:
+            e[f"stormctrl_{short}_enabled"] = bool(cfg["enabled"])
+        if "rate" in cfg:
+            if effective == "level":
+                raise UniFiError(
+                    f"Port {idx} sets storm control by level (a share of the link), not by rate, so a rate would be "
+                    "ignored. Give a level instead, or pass storm_control.mode=rate to switch the port to rates."
+                )
+            if not isinstance(cfg["rate"], int) or not 1 <= cfg["rate"] <= MAX_RATE:
+                raise UniFiError(f"storm_control.{kind}.rate must be a whole number from 1 to {MAX_RATE}.")
+            e[f"stormctrl_{short}_rate"] = cfg["rate"]
+        if "level" in cfg:
+            if effective == "rate":
+                raise UniFiError(
+                    f"Port {idx} sets storm control by rate, not by level, so a level would be ignored. Give a rate "
+                    "instead, or pass storm_control.mode=level to switch the port to levels."
+                )
+            if not isinstance(cfg["level"], int) or not 1 <= cfg["level"] <= 100:
+                raise UniFiError(f"storm_control.{kind}.level must be a whole percentage from 1 to 100.")
+            e[f"stormctrl_{short}_level"] = cfg["level"]
+    e["stormctrl_type"] = effective
+    if effective != current:
+        missing = [
+            kind
+            for kind, short in STORM.items()
+            if e.get(f"stormctrl_{short}_enabled") and e.get(f"stormctrl_{short}_{effective}") is None
+        ]
+        if missing:
+            raise UniFiError(
+                f"Switching port {idx} to storm control by {effective} needs a {effective} for every enabled kind: "
+                f"{', '.join(missing)}."
+            )
 
 
 # ----------------------------------------------------------------------------------------------- validation
@@ -390,6 +583,23 @@ def make_validate(ack: bool, console_ip: str | None):
             f"{b.get('name')} port {idx} ({row.get('name')}): {kind}, {what}. Changing: {', '.join(keys) or 'nothing'}."
         )
         risky = [k for k in keys if k in RISKY]
+        turning_off = is_disabled(ae) and not is_disabled(be)
+        turning_on = is_disabled(be) and ae is not None and not is_disabled(ae)
+        if turning_off:
+            if kind in ("uplink", "infrastructure"):
+                f.errors.append(
+                    f"Port {idx} is {what}. Disabling it is refused here, with or without acknowledge_infrastructure: "
+                    "do it in the UI if it is really meant."
+                )
+                return f
+            f.warnings.append(
+                f"Port {idx} is switched off: {what if kind == 'client' else 'nothing is connected now'}"
+                + (" loses its connection at once." if kind == "client" else ".")
+            )
+            risky = []  # handled above: client and unused ports only
+        if turning_on:
+            f.warnings.append(f"Port {idx} is switched back on, untagged on its native network.")
+            risky = []
         if (be or {}).get("portconf_id"):
             f.warnings.append(
                 f"Port {idx} uses the port profile {_profile_name(ctx.get('profiles', []), (be or {})['portconf_id'])}; "
@@ -441,6 +651,25 @@ def make_validate(ack: bool, console_ip: str | None):
             f.warnings.append(
                 "BPDU guard shuts the port down if it receives spanning-tree frames; do not enable it on a port that leads to another switch."
             )
+        if "stp_edge_state" in keys and (ae or {}).get("stp_edge_state") == "enabled" and kind != "unused":
+            f.warnings.append(
+                "An edge port starts forwarding as soon as it has link, without waiting for spanning tree. Only use it on a "
+                "port with a single end device; a switch or anything that bridges behind it can cause a loop."
+            )
+        if "stp_uplink" in keys:
+            f.warnings.append(
+                "STP Uplink changes how spanning tree treats this port, which can move the ports it blocks; check the "
+                "topology after the change."
+            )
+        if (
+            "stormctrl_type" in keys
+            and be is not None
+            and (be.get("stormctrl_type") or "rate") != (ae or {}).get("stormctrl_type")
+        ):
+            f.warnings.append(
+                f"Storm control on this port switches from {be.get('stormctrl_type') or 'rate'} to "
+                f"{(ae or {}).get('stormctrl_type')}; the thresholds of the old kind stop applying."
+            )
         if any(k.startswith("stormctrl_") and k.endswith("_rate") for k in keys):
             f.warnings.append(
                 "Storm-control rate units are not confirmed on this console (existing values are 100 to 1000); check the result in the UI."
@@ -451,6 +680,13 @@ def make_validate(ack: bool, console_ip: str | None):
 
 
 # ----------------------------------------------------------------------------------------------- verification and restore
+def _as_stored(requested: dict[str, Any], stored: dict[str, Any]) -> dict[str, Any]:
+    """The console drops an empty excluded_networkconf_ids instead of storing it (seen live, 2026-12-10)."""
+    if requested.get("excluded_networkconf_ids") == [] and "excluded_networkconf_ids" not in stored:
+        return {k: v for k, v in requested.items() if k != "excluded_networkconf_ids"}
+    return requested
+
+
 def verify(plan: Plan, rows: list[dict[str, Any]], stored: dict[str, Any] | None) -> list[dict[str, Any]]:
     if stored is None:
         return []
@@ -466,7 +702,7 @@ def verify(plan: Plan, rows: list[dict[str, Any]], stored: dict[str, Any] | None
         if a.get(i) is None:
             if s.get(i) is not None:
                 out.append({"field": f"port {i}", "requested": "no saved settings", "stored": s.get(i)})
-        elif s.get(i) is None or not covers(s[i], a[i]):
+        elif s.get(i) is None or not covers(s[i], _as_stored(a[i], s[i])):
             out.append({"field": f"port {i}", "requested": a[i], "stored": s.get(i)})
     return out
 
@@ -487,6 +723,18 @@ def rollback(plan: Plan, new_id: str | None) -> dict[str, Any]:
     if be is None:
         return {"tool": TOOL, "arguments": {"action": "update", "target": dev, "port": idx, "reset": True}}
     args: dict[str, Any] = {"action": "update", "target": dev, "port": idx}
+    if is_disabled(ae) and not is_disabled(be):
+        args.update(
+            {"enabled": True, "native_network": be.get("native_networkconf_id"), "tagged_vlans": _tagging_of(be)}
+        )
+        if be.get("name") != ae.get("name"):
+            args["name"] = be.get("name")
+        return {"tool": TOOL, "arguments": args}
+    if is_disabled(be) and not is_disabled(ae):
+        args["enabled"] = False
+        if be.get("name") != ae.get("name"):
+            args["name"] = be.get("name")
+        return {"tool": TOOL, "arguments": args}
     for k in sorted({k for k in set(be) | set(ae) if not same(be.get(k), ae.get(k))}):
         if k == "name":
             args["name"] = be.get(k)
@@ -506,8 +754,16 @@ def rollback(plan: Plan, new_id: str | None) -> dict[str, Any]:
             args["keepalive"] = bool(be.get(k))
         elif k == "lldpmed_enabled":
             args["lldpmed"] = bool(be.get(k))
+        elif k == "stp_uplink":
+            args["stp_uplink"] = bool(be.get(k))
+        elif k == "stp_edge_state":
+            if be.get(k) is not None:
+                args["stp_edge"] = be.get(k)
+        elif k == "stormctrl_type":
+            if be.get(k) is not None:
+                args.setdefault("storm_control", {})["mode"] = be.get(k)
         elif k.startswith("stormctrl_"):
-            # stormctrl_<bcast|mcast|ucast>_<enabled|rate>; stormctrl_type has only two parts and is set by the tool itself.
+            # stormctrl_<bcast|mcast|ucast>_<enabled|rate|level>; stormctrl_type has only two parts (handled above).
             parts = k.split("_", 2)
             kind = {v: n for n, v in STORM.items()}.get(parts[1]) if len(parts) == 3 else None
             if kind:
@@ -517,20 +773,23 @@ def rollback(plan: Plan, new_id: str | None) -> dict[str, Any]:
 
 
 # ----------------------------------------------------------------------------------------------- health guard
+PROVISIONING = 5  # device state while it applies new settings; it returns to 1 (connected) when done
+
+
 def make_guard() -> Guard:
     baseline: set[str] = set()
 
-    async def states(engine: Any) -> dict[str, tuple[str, bool]]:
+    async def states(engine: Any) -> dict[str, tuple[str, int | None]]:
         rows = await engine._read_list("listDevicesBasic")
         return {
-            str(r.get("mac")).lower(): (str(r.get("name") or r.get("mac")), r.get("state") == 1)
+            str(r.get("mac")).lower(): (str(r.get("name") or r.get("mac")), r.get("state"))
             for r in rows
             if r.get("adopted", True)
         }
 
     async def before(engine: Any) -> str | None:
         baseline.clear()
-        baseline.update(m for m, (_n, ok) in (await states(engine)).items() if ok)
+        baseline.update(m for m, (_n, st) in (await states(engine)).items() if st == 1)
         return None
 
     async def after(engine: Any, phase: str) -> str | None:
@@ -539,17 +798,30 @@ def make_guard() -> Guard:
             return "forced failure (UNIFI_CONSOLE_DNS_PROBE_FORCE_FAIL is set; test switch)"
         window = max(float(settings.dns_probe_window), 1.0)
         interval = min(2.0, window / 3)
-        deadline = time.monotonic() + window
+        start = time.monotonic()
+        deadline = start + window
+        # A gateway re-provisions for about 30 s after a network edit and an AP for about 20 s after a radio change
+        # (seen live, 2026-12-10). A device still provisioning when the window ends is waited for, up to this limit,
+        # instead of being counted as lost.
+        limit = deadline + max(float(settings.provision_wait), 0.0)
         good = 0
-        lost: list[str] = []
         while True:
             now = await states(engine)
-            lost = [now.get(m, (m, False))[0] for m in sorted(baseline) if not now.get(m, (m, False))[1]]
+            lost = {m: now.get(m, (m, None)) for m in sorted(baseline) if now.get(m, (m, None))[1] != 1}
             good = good + 1 if not lost else 0
             if good >= 2:
                 return None
-            if time.monotonic() >= deadline:
-                return f"device(s) no longer connected: {', '.join(lost)}" if lost else None
+            t = time.monotonic()
+            if t >= deadline:
+                if not lost:
+                    return None
+                settling = all(st == PROVISIONING for _n, st in lost.values())
+                if not settling or t >= limit:
+                    names = ", ".join(
+                        f"{n} (still provisioning after {t - start:.0f} s)" if st == PROVISIONING else n
+                        for n, st in lost.values()
+                    )
+                    return f"device(s) no longer connected: {names}"
             await asyncio.sleep(interval)
 
     return Guard(describe=GUARD_TEXT, before=before, after=after)
@@ -588,11 +860,18 @@ SPEC = EntitySpec(
 class StormRate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     enabled: bool | None = None
-    rate: int | None = Field(default=None, description=f"1 to {MAX_RATE}; the unit is not confirmed on this console.")
+    rate: int | None = Field(
+        default=None, description=f"1 to {MAX_RATE}, for a port set by rate; the unit is not confirmed on this console."
+    )
+    level: int | None = Field(default=None, description="1 to 100 (percent of the link), for a port set by level.")
 
 
 class StormControl(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    mode: Literal["rate", "level"] | None = Field(
+        default=None,
+        description="Switch the port between thresholds by rate and by level; every enabled kind then needs a value.",
+    )
     broadcast: StormRate | None = None
     multicast: StormRate | None = None
     unicast: StormRate | None = None
@@ -616,6 +895,18 @@ class SwitchPortInput(BaseModel):
     storm_control: StormControl | None = None
     keepalive: bool | None = None
     lldpmed: bool | None = None
+    stp_uplink: bool | None = Field(default=None, description="STP Uplink, as in the UI's port settings.")
+    stp_edge: Literal["auto", "enabled", "disabled"] | None = Field(
+        default=None, description="STP edge port: auto (the switch decides), enabled or disabled."
+    )
+    enabled: bool | None = Field(
+        default=None,
+        description="false disables the port; true switches a disabled port back on and needs native_network and "
+        "tagged_vlans.",
+    )
+    tagged_vlans: Literal["allow_all", "block_all"] | None = Field(
+        default=None, description="With enabled=true: tag every VLAN (allow_all) or none (block_all)."
+    )
     reset: bool = Field(
         default=False, description="Remove the saved settings of a port this tool added (only if still untouched)."
     )
@@ -662,11 +953,14 @@ def register(mcp: MCPServer, engine: WriteEngine) -> None:
         uplink, infrastructure, client or unused, what is connected, warnings, errors, a fingerprint); then call again with the
         same fields plus confirm=true, that fingerprint and an approval_note. The console needs the whole port list on every save,
         so the tool sends every other port back exactly as read and checks afterwards that none of them changed. Risky fields (PoE,
-        VLANs, isolation, BPDU guard, flow control, storm control) on uplink and infrastructure ports are refused unless
-        acknowledge_infrastructure=true; a name change is always allowed. After a change every device that was connected must still
-        be connected, otherwise the previous settings are put back automatically, once. Disabling a port, STP edge mode, port
-        profiles and the other switch settings are not offered. On a port that uses a port profile only name and poe_mode can
-        change; storm-control rates are refused on a port set by level. Applying is refused when the server is read-only (UNIFI_CONSOLE_READ_ONLY=true). Every write is journalled.
+        VLANs, isolation, BPDU guard, flow control, storm control, STP Uplink, STP edge) on uplink and infrastructure ports are
+        refused unless acknowledge_infrastructure=true; a name change is always allowed. After a change every device that was
+        connected must still be connected, otherwise the previous settings are put back automatically, once. Storm control takes
+        rates on a port set by rate and levels (percent) on one set by level; storm_control.mode switches between them.
+        enabled=false disables a client or unused port (refused on uplink and infrastructure ports whatever is acknowledged);
+        enabled=true switches it back on and needs native_network and tagged_vlans (allow_all or block_all). Port profiles
+        and the other switch settings are not offered. On a port that uses a port profile only name and
+        poe_mode can change. Applying is refused when the server is read-only (UNIFI_CONSOLE_READ_ONLY=true). Every write is journalled.
         """
         try:
             console_ip = None

@@ -425,6 +425,47 @@ async def test_dhcp_dns_servers_set_the_flag_and_slots(make_session, dns):
     assert fake.by("zz-net")["dhcpd_dns_enabled"] is False
 
 
+async def test_ipv6_dns_servers_turn_auto_off_and_fill_the_slots(make_session, dns):
+    fake = FakeNet(dns)
+    async with make_session(fake) as c:
+        await apply(c, NEW)
+        pre, out = await apply(
+            c,
+            {"action": "update", "target": "zz-net", "dhcp_dns_v6": ["2606:4700:4700::1111", "2606:4700:4700::1001"]},
+        )
+        b = fake.by("zz-net")
+        assert b["dhcpdv6_dns_auto"] is False
+        assert (b["dhcpdv6_dns_1"], b["dhcpdv6_dns_2"], b["dhcpdv6_dns_3"], b["dhcpdv6_dns_4"]) == (
+            "2606:4700:4700::1111",
+            "2606:4700:4700::1001",
+            "",
+            "",
+        )
+        assert any("router advertisement" in w for w in pre["warnings"]) and out["verified"]
+        assert out["rollback"]["arguments"]["dhcp_dns_v6"] == []
+        # back to automatic: the addresses stay stored, only the switch moves
+        pre, out = await apply(c, {"action": "update", "target": "zz-net", "dhcp_dns_v6": []})
+        b = fake.by("zz-net")
+        assert b["dhcpdv6_dns_auto"] is True and b["dhcpdv6_dns_1"] == "2606:4700:4700::1111"
+        assert any("back to automatic" in w for w in pre["warnings"])
+        assert out["rollback"]["arguments"]["dhcp_dns_v6"] == ["2606:4700:4700::1111", "2606:4700:4700::1001"]
+
+
+@pytest.mark.parametrize(
+    "servers, text",
+    [(["1.1.1.1"], "not an IPv6 address"), (["::1", "::2", "::3", "::4", "::5"], "at most four")],
+)
+async def test_ipv6_dns_servers_are_checked(make_session, dns, servers, text):
+    fake = FakeNet(dns)
+    async with make_session(fake) as c:
+        await apply(c, NEW)
+        n = len(fake.writes()) if hasattr(fake, "writes") else None
+        res = await c.call_tool(TOOL, {"action": "update", "target": "zz-net", "dhcp_dns_v6": servers})
+        assert text in res.content[0].text
+        if n is not None:
+            assert len(fake.writes()) == n
+
+
 # ------------------------------------------------------------------------------------------------ infrastructure
 async def test_the_network_holding_the_console_is_protected(make_session, dns):
     fake = FakeNet(dns)

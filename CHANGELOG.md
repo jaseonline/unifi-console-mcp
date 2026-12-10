@@ -4,6 +4,40 @@ All notable changes to this project. Versions follow `__version__` in `src/unifi
 
 ## Unreleased
 
+## 0.4.0
+
+- The device health guard used by the network, switch port and AP radio tools no longer restores a change because a device is still provisioning when its window ends. A gateway re-provisions for about 30 seconds after a network edit, as long as the default window, so every network edit was being put back. A device in state 5 is now waited for, up to `UNIFI_CONSOLE_PROVISION_WAIT` seconds (default 120); a device that is really down still fails at the window.
+- New typed write tools from UI captures on 2026-12-10: `unifi_console_ap_radio` (one radio of one access point:
+  channel, width, transmit power mode and custom power, minimum RSSI; tier C) and `unifi_console_channel_ai`
+  (Channel AI Optimization on or off, start hour and bands; tier B). Entity keys `ap_radio` and `channel_ai`. The
+  radio tool sends only `radio_table`, each entry with the keys the UI writes, checks channels against the country
+  list in the `radio_ai` setting, needs `acknowledge_radio_off` to turn a radio off and `acknowledge_infrastructure` on
+  an access point that is another device's wireless uplink, and restores the previous radios if a device drops off.
+- `unifi_console_switch_port` disables and re-enables ports (`enabled`). A disable is saved as the UI saves it (empty
+  native network, `block_all`, port security on, no `forward`); it is refused on uplink and infrastructure ports
+  whatever is acknowledged, on a port profile, and on custom tagging or port security it could not put back. Enabling
+  needs `native_network` and `tagged_vlans` (`allow_all` or `block_all`), because the UI's own re-enable tags every
+  VLAN; the rollback of a disable puts the old network and tagging back.
+- Verified live on 2026-12-10: an AP radio change sent as `radio_table` alone, and a port enabled and disabled again. The port tool now refuses an enable or disable of a port already in that state (it said "found 0" ports), and its read-back allows for the console dropping an empty `excluded_networkconf_ids`.
+- Spec: `RadioTableWrite` and `radio_table` on `DeviceSettingsWrite`; the `disablePort` example now shows the
+  captured shape.
+- `unifi_console_network` sets a network's IPv6 DNS servers with `dhcp_dns_v6` (up to four, `dhcpdv6_dns_1..4`,
+  which turns `dhcpdv6_dns_auto` off); an empty list turns automatic DNS back on and leaves the stored addresses as
+  they are. The mapping to the UI's "Auto DNS Server" switch was verified live on 2026-12-10. The rest of IPv6 is
+  still not offered.
+- `unifi_console_device` update sets a switch's STP version (`stp_version`: stp or rstp, tier C), jumbo frames
+  (`jumbo_frames`) and flow control (`flow_control`), as the device settings panel saves them. They take effect only on
+  a switch listed in the `global_switch` setting's `switch_exclusions` (live: all three switches); the preview warns
+  when the site-wide settings decide instead, or could not be read.
+- `unifi_console_switch_port` adds STP Uplink (`stp_uplink`), STP edge (`stp_edge`: auto, enabled or disabled) and
+  storm control by level: `storm_control.<kind>.level` (1 to 100 percent) on a port set by level, and
+  `storm_control.mode` to switch a port between rates and levels (every enabled kind then needs a value). All are
+  refused on uplink and infrastructure ports without `acknowledge_infrastructure=true`, and the preview warns when
+  edge mode goes on for a port with link. Field names from `port-management.har`.
+- `unifi_console_syslog` no longer refuses every write on a console that stores the `gateway`, `access_points`,
+  `switches` or `firewall_default_policy` categories (Network 11.1). It knows those four and accepts any category the
+  console already holds. Because `contents` replaces the whole list, a write that leaves out a category the console
+  sends now is refused unless `acknowledge_removal=true`, so firewall logging cannot be dropped by accident.
 - The weekly maintenance workflow calls `jaseonline/repo-template`'s reusable workflow, which now checks Python
   dependencies with `uv` and audits `uv.lock` with `pip-audit` instead of assuming npm. The public repo's copy calls
   the same reusable workflow. It may run only the commands the prompt names, and refuses anything else

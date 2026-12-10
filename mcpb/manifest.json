@@ -2,7 +2,7 @@
   "manifest_version": "0.4",
   "name": "unifi-console-mcp",
   "display_name": "UniFi Console",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Read, audit and (optionally) change your UniFi Network from Claude, with a preview-then-confirm flow for every change.",
   "long_description": "UniFi Console connects Claude to your own UniFi console over your local network. It covers the documented Integration API plus the controller and UniFi OS APIs: system log, firewall policy hit counts, PoE budget, switch ports, access review, backups and support files. Read tools are always safe. Configuration changes can be switched off with Read-only mode; otherwise every change is previewed first and applied only after you approve it, with an audit journal and secrets always redacted. Everything runs on your computer and talks only to your console.",
   "author": {
@@ -76,6 +76,10 @@
       "description": "Who and what can access the console: admin accounts, custom roles and API keys (keys masked)."
     },
     {
+      "name": "unifi_console_ap_radio",
+      "description": "Preview, then apply, a change to ONE radio of ONE access point: channel, width, transmit power, minimum RSSI."
+    },
+    {
       "name": "unifi_console_app_block",
       "description": "Preview, then apply, changes to the console's application blocks (Settings > Security > Simple App Blocking)."
     },
@@ -86,6 +90,10 @@
     {
       "name": "unifi_console_call_operation",
       "description": "Call one spec operation on the console: file downloads and safe writes."
+    },
+    {
+      "name": "unifi_console_channel_ai",
+      "description": "Preview, then apply, a change to Channel AI Optimization: on or off, its daily start hour and the bands it covers."
     },
     {
       "name": "unifi_console_client",

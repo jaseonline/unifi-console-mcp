@@ -14,8 +14,12 @@ So:
     refused while clients are connected unless `acknowledge_disconnect=true` (the preview names the users);
   * a safety net: every adopted device that was connected must still be connected and DNS must work through the gateway after a
     change that touches an enabled network; otherwise the previous state is put back once, automatically.
-Not offered (left exactly as read on edit, UI defaults on create): IPv6, DHCP relay, boot/TFTP/NTP/WINS options, NAT outbound
-addresses, IP aliases, VPN and LTE settings, guest-portal settings, creating a guest-purpose network.
+IPv6 DNS servers (`dhcp_dns_v6`) are the one IPv6 setting offered. The whole-object PUT in `dhcp-option.har` (2026-12-08)
+carries `dhcpdv6_dns_auto` with `dhcpdv6_dns_1..4`; the console keeps the addresses while auto is on, which matches the
+UI's "Auto DNS Server" switch (mapping inferred, to be confirmed live). An empty list turns auto on and leaves the stored
+addresses as they are; a list turns auto off and writes all four slots.
+Not offered (left exactly as read on edit, UI defaults on create): the rest of IPv6, DHCP relay, boot/TFTP/NTP/WINS options,
+NAT outbound addresses, IP aliases, VPN and LTE settings, guest-portal settings, creating a guest-purpose network.
 """
 
 from __future__ import annotations
@@ -48,6 +52,7 @@ FIELDS = (
     "dhcp_stop",
     "dhcp_lease_seconds",
     "dhcp_dns",
+    "dhcp_dns_v6",
     "domain_name",
     "internet_access",
     "network_isolation",
@@ -141,6 +146,11 @@ CORE = frozenset(
         "dhcpd_dns_2",
         "dhcpd_dns_3",
         "dhcpd_dns_4",
+        "dhcpdv6_dns_auto",
+        "dhcpdv6_dns_1",
+        "dhcpdv6_dns_2",
+        "dhcpdv6_dns_3",
+        "dhcpdv6_dns_4",
         "dhcpd_ip_1",
         "dhcpd_ip_2",
         "dhcpd_ip_3",
@@ -165,6 +175,13 @@ def _iface(text: str) -> ipaddress.IPv4Interface | None:
 def _ip(text: Any) -> ipaddress.IPv4Address | None:
     try:
         return ipaddress.IPv4Address(str(text))
+    except ValueError:
+        return None
+
+
+def _ip6(text: Any) -> ipaddress.IPv6Address | None:
+    try:
+        return ipaddress.IPv6Address(str(text))
     except ValueError:
         return None
 
@@ -238,6 +255,14 @@ def prepare_ctx(
         if servers:
             for i in range(4):
                 out[f"dhcpd_dns_{i + 1}"] = servers[i] if i < len(servers) else ""
+    if "dhcp_dns_v6" in changes:
+        servers6 = [str(x).strip() for x in changes["dhcp_dns_v6"]]
+        if len(servers6) > 4:
+            raise UniFiError("dhcp_dns_v6 takes at most four servers.")
+        out["dhcpdv6_dns_auto"] = not servers6
+        if servers6:
+            for i in range(4):
+                out[f"dhcpdv6_dns_{i + 1}"] = servers6[i] if i < len(servers6) else ""
     if action == "create":
         for need in ("name", "vlan", "subnet", "zone"):
             if need not in changes:
@@ -457,6 +482,24 @@ def make_validate(ack_disconnect: bool, ack_infra: bool, console_ip: str | None,
             v = after.get(f"dhcpd_dns_{i}")
             if after.get("dhcpd_dns_enabled") and v and _ip(v) is None:
                 f.errors.append(f"DHCP DNS server {v!r} is not an IPv4 address.")
+        for i in (1, 2, 3, 4):
+            v = after.get(f"dhcpdv6_dns_{i}")
+            if not after.get("dhcpdv6_dns_auto") and v and _ip6(v) is None:
+                f.errors.append(f"IPv6 DNS server {v!r} is not an IPv6 address.")
+        v6_keys = ("dhcpdv6_dns_auto", "dhcpdv6_dns_1", "dhcpdv6_dns_2", "dhcpdv6_dns_3", "dhcpdv6_dns_4")
+        if any(not same(b.get(k), after.get(k)) for k in v6_keys):
+            if not after.get("ipv6_enabled") and after.get("ipv6_interface_type") in (None, "", "none"):
+                f.warnings.append("IPv6 is off on this network, so the IPv6 DNS servers are stored but not handed out.")
+            elif after.get("dhcpdv6_dns_auto"):
+                f.warnings.append(
+                    "IPv6 DNS goes back to automatic: clients get the gateway's choice. The stored addresses are kept "
+                    "but not handed out."
+                )
+            else:
+                f.warnings.append(
+                    "IPv6 clients pick up the new DNS servers at their next router advertisement or DHCPv6 renewal; "
+                    "until then they keep the old ones."
+                )
 
         if action == "create":
             f.warnings.append(
@@ -587,6 +630,11 @@ def to_friendly(row: dict[str, Any]) -> dict[str, Any]:
         if row.get("dhcpd_dns_enabled")
         else []
     )
+    out["dhcp_dns_v6"] = (
+        []
+        if row.get("dhcpdv6_dns_auto", True)
+        else [row[k] for k in ("dhcpdv6_dns_1", "dhcpdv6_dns_2", "dhcpdv6_dns_3", "dhcpdv6_dns_4") if row.get(k)]
+    )
     return out
 
 
@@ -701,6 +749,10 @@ class NetworkInput(BaseModel):
         default=None,
         description="Up to four DNS servers for DHCP clients (stored as dhcpd_dns_1..4); empty list = the gateway.",
     )
+    dhcp_dns_v6: list[str] | None = Field(
+        default=None,
+        description="Up to four IPv6 DNS servers for clients (dhcpdv6_dns_1..4, Auto DNS Server off); empty list = automatic.",
+    )
     domain_name: str | None = None
     internet_access: bool | None = None
     network_isolation: bool | None = None
@@ -751,8 +803,8 @@ def register(mcp: MCPServer, engine: WriteEngine) -> None:
         gateway needs acknowledge_infrastructure=true for disabling, deleting, or changing its VLAN, subnet or DHCP server;
         a network used by an SSID or switch port cannot be deleted; disabling it or disruptive edits with clients connected need
         acknowledge_disconnect=true. After a change that touches an enabled network every connected device must still be
-        connected and DNS must still work, otherwise the previous state is restored once. WAN, VPN, IPv6 and DHCP options are not
-        offered. Applying is refused when the server is read-only (UNIFI_CONSOLE_READ_ONLY=true). Every write is journalled.
+        connected and DNS must still work, otherwise the previous state is restored once. dhcp_dns_v6 sets the IPv6 DNS servers
+        (empty list = automatic); WAN, VPN, the rest of IPv6 and DHCP options are not offered. Applying is refused when the server is read-only (UNIFI_CONSOLE_READ_ONLY=true). Every write is journalled.
         """
         try:
             if params.action in ("enable", "disable", "delete") and params.changes():

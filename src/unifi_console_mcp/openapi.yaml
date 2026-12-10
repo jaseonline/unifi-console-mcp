@@ -2538,10 +2538,14 @@ paths:
                   dot1x_portctrl_enabled: false
                   ether_lighting: {}
               disablePort:
-                summary: Disable port 3 (the other overridden ports are sent unchanged; shortened to two here)
+                summary: Disable port 3 as the UI does (captured 2026-12-10; the other overridden ports are sent unchanged, shortened to two here)
+                description: |
+                  The UI sends no `forward` key: an empty native network, `tagged_vlan_mgmt: block_all` and port security on
+                  with an empty MAC list, and the console then stores `forward: disabled`. The UI's re-enable sets the network
+                  back but `tagged_vlan_mgmt: auto` (every VLAN tagged), whatever the port had before.
                 value:
                   port_overrides:
-                    - {port_idx: 3, setting_preference: manual, name: TV, forward: disabled, native_networkconf_id: '', tagged_vlan_mgmt: block_all, excluded_networkconf_ids: [], port_security_enabled: false, port_security_mac_address: [], autoneg: true, isolation: false, flow_control_enabled: false, lldpmed_enabled: false, voice_networkconf_id: '', dot1x_ctrl: force_authorized, dot1x_idle_timeout: 300, multicast_router_mode: NONE, multicast_router_networkconf_ids: [], stormctrl_type: rate, stormctrl_bcast_enabled: true, stormctrl_bcast_rate: 100, stormctrl_mcast_enabled: true, stormctrl_mcast_rate: 200, stormctrl_ucast_enabled: true, stormctrl_ucast_rate: 100, egress_rate_limit_kbps_enabled: false, link_debounce_auto: true, port_keepalive_enabled: true, stp_port_mode: true, stp_uplink: false, stp_edge_state: disabled, stp_bpdu_guard_enabled: false}
+                    - {port_idx: 3, setting_preference: manual, name: TV, native_networkconf_id: '', tagged_vlan_mgmt: block_all, excluded_networkconf_ids: [], port_security_enabled: true, port_security_mac_address: [], autoneg: true, isolation: false, flow_control_enabled: false, lldpmed_enabled: false, voice_networkconf_id: '', dot1x_ctrl: force_authorized, dot1x_idle_timeout: 300, multicast_router_mode: NONE, multicast_router_networkconf_ids: [], stormctrl_type: rate, stormctrl_bcast_enabled: true, stormctrl_bcast_rate: 100, stormctrl_mcast_enabled: true, stormctrl_mcast_rate: 200, stormctrl_ucast_enabled: true, stormctrl_ucast_rate: 100, egress_rate_limit_kbps_enabled: false, link_debounce_auto: true, port_keepalive_enabled: true, stp_port_mode: true, stp_uplink: false, stp_edge_state: disabled, stp_bpdu_guard_enabled: false}
                     - {port_idx: 1, setting_preference: manual, name: Uplink, forward: all, native_networkconf_id: 5d2c9a7e-1f3b-4c6d-8e2a-7b9f0c1d3e4a, tagged_vlan_mgmt: auto, port_security_enabled: false, port_security_mac_address: [], autoneg: true, isolation: false, flow_control_enabled: false, lldpmed_enabled: false, voice_networkconf_id: '', multicast_router_mode: NONE, stormctrl_type: rate, stormctrl_bcast_enabled: true, stormctrl_bcast_rate: 300, stormctrl_mcast_enabled: true, stormctrl_mcast_rate: 500, stormctrl_ucast_enabled: true, stormctrl_ucast_rate: 1000, egress_rate_limit_kbps_enabled: false, port_keepalive_enabled: true, stp_port_mode: true, stp_edge_state: auto, stp_bpdu_guard_enabled: false}
               renameGateway:
                 summary: Gateway panel save (rename); followed by updateSiteSetting usg and global_nat
@@ -14892,6 +14896,12 @@ components:
           type: array
           description: Switches. Replaces every saved port setting; see the operation description.
           items: {$ref: '#/components/schemas/PortOverride'}
+        radio_table:
+          type: array
+          description: |
+            Access points. Every radio, sent whole (captured 2026-12-10 from the device settings panel). **Changing a
+            channel or width makes the radio's clients reconnect; `tx_power_mode: disabled` turns the radio off.**
+          items: {$ref: '#/components/schemas/RadioTableWrite'}
         hardware_offload: {type: boolean, description: 'Gateways'}
         nat_mode: {type: string, examples: [auto], description: 'Gateways'}
         nat_excluded_network_ids: {type: array, items: {type: string}, description: 'Gateways'}
@@ -15108,6 +15118,26 @@ components:
         dot1x_identity_scope: {type: string, examples: [all]}
         dot1x_identity_ulp_user_ids: {type: array, items: {type: string}}
         dot1x_identity_ulp_user_group_ids: {type: array, items: {type: string}}
+    RadioTableWrite:
+      type: object
+      description: |
+        One radio as the UI writes it. The stored entry also holds read-only facts (`max_txpower`, `min_txpower`, `nss`,
+        `radio_caps`, `has_dfs`, ...) that the UI does not send. Automatic channel selection was not captured.
+      required: [radio]
+      additionalProperties: false
+      properties:
+        name: {type: string, examples: [wifi0]}
+        radio: {$ref: '#/components/schemas/WifiRadioBand'}
+        channel: {type: integer, description: 'Channel number, from the country list (`radio_ai` `channels_<radio>`)'}
+        ht: {type: integer, enum: [20, 40, 80, 160], description: 'Channel width, MHz'}
+        tx_power_mode: {type: string, enum: [auto, high, medium, low, custom, disabled], description: '`disabled` turns the radio off'}
+        tx_power: {type: integer, description: 'dBm; sent only with `tx_power_mode: custom`'}
+        min_rssi_enabled: {type: boolean}
+        min_rssi: {type: integer, description: 'dBm, for example -77; sent only while `min_rssi_enabled` is true'}
+        hard_noise_floor_enabled: {type: boolean}
+        antenna_gain: {type: integer}
+        antenna_id: {type: integer}
+        vwire_enabled: {type: boolean}
     PortOverride:
       type: object
       description: |

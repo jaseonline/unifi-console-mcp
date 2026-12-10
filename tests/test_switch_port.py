@@ -129,6 +129,7 @@ class FakeSwitchNet:
         self.log: list[tuple[str, str, object]] = []
         self.mutate = None  # fn(overrides) -> overrides, applied on every PUT (a console that alters other entries)
         self.ap_down_on_put = False
+        self.provisioning_reads = 0  # after the first PUT the AP shows state 5 for this many health reads
         self.fail_after = None
         self.n_writes = 0
         self.drift = False  # live counters on the device record change on every read, as on a real console
@@ -164,6 +165,10 @@ class FakeSwitchNet:
                     )
                 return httpx.Response(200, json=wrap(copy.deepcopy(self.devs)))
             if path == BASIC:
+                if self.devs[2]["state"] == 5:
+                    self.provisioning_reads -= 1
+                    if self.provisioning_reads < 0:
+                        self.devs[2]["state"] = 1
                 return httpx.Response(
                     200, json=wrap([{k: d[k] for k in ("mac", "name", "type", "state", "adopted")} for d in self.devs])
                 )
@@ -213,6 +218,8 @@ class FakeSwitchNet:
             self.sw()["port_overrides"] = self.mutate(arr) if self.mutate else arr
             if self.ap_down_on_put and self.n_writes == 1:
                 self.devs[2]["state"] = 0
+            if self.provisioning_reads and self.n_writes == 1:
+                self.devs[2]["state"] = 5
             return httpx.Response(200, json=wrap([self.sw()]))
         return httpx.Response(404, json={})
 
@@ -225,7 +232,7 @@ def make_session(settings, tmp_path, monkeypatch):
     monkeypatch.setattr("unifi_console_mcp.entities.switch_port.socket.gethostbyname", lambda host: "127.0.0.1")
 
     @contextlib.asynccontextmanager
-    async def opener(net, *, entities=frozenset({"switch_port"}), writes=True, force_fail=False):
+    async def opener(net, *, entities=frozenset({"switch_port"}), writes=True, force_fail=False, provision_wait=10.0):
         s = dataclasses.replace(
             settings,
             enable_writes=writes,
@@ -233,6 +240,7 @@ def make_session(settings, tmp_path, monkeypatch):
             journal_dir=tmp_path / "journal",
             dns_probe_window=1.0,
             dns_probe_force_fail=force_fail,
+            provision_wait=provision_wait,
         )
         mcp, api = create_server(s, transport=httpx.MockTransport(net))
         try:
@@ -413,7 +421,7 @@ async def test_target_must_be_a_switch(make_session):
     async with make_session(net) as c:
         assert "not a switch" in await raw(c, {"target": "Gateway", "port": 1, "name": "x"})
         assert "No switch" in await raw(c, {"target": "nope", "port": 1, "name": "x"})
-        assert "Extra inputs" in await raw(c, {"target": "Switch A", "port": 5, "stp_edge": True})
+        assert "Extra inputs" in await raw(c, {"target": "Switch A", "port": 5, "port_security": True})
 
 
 # ------------------------------------------------------------------------------------------------ protections
@@ -426,6 +434,8 @@ async def test_risky_fields_on_infrastructure_ports_are_refused_unless_acknowled
             {"native_network": "LAN_IoT"},
             {"bpdu_guard": True},
             {"storm_control": {"broadcast": {"enabled": True}}},
+            {"stp_uplink": True},
+            {"stp_edge": "enabled"},
         ):
             pre = await call(c, {"target": "Switch A", "port": port, **args})
             assert any("Infrastructure stop" in e and what in e for e in pre["errors"]), (port, args, pre["errors"])
@@ -594,6 +604,265 @@ async def test_other_ports_on_a_profile_are_sent_back_unchanged(make_session):
     untouched(before, sent, 5)
 
 
+def level_port(net, idx=5):
+    ent(net.sw()["port_overrides"], idx).update(
+        {"stormctrl_type": "level", "stormctrl_bcast_enabled": True, "stormctrl_bcast_level": 99}
+    )
+
+
+async def test_stp_uplink_and_edge_are_written_as_the_ui_saves_them(make_session):
+    net = FakeSwitchNet()
+    before = net.ov()
+    async with make_session(net) as c:
+        pre, out = await apply(c, {"target": "Switch A", "port": 2, "stp_uplink": True, "stp_edge": "enabled"})
+    assert any("edge port" in w for w in pre["warnings"]) and any("STP Uplink" in w for w in pre["warnings"])
+    e = ent(net.ov(), 2)
+    assert e["stp_uplink"] is True and e["stp_edge_state"] == "enabled" and out["verified"]
+    untouched(before, net.ov(), 2)
+    assert out["rollback"]["arguments"]["stp_uplink"] is False
+    assert "stp_edge" not in out["rollback"]["arguments"]  # port 2 had no edge state saved, so there is none to restore
+
+
+async def test_stp_edge_rollback_restores_the_old_state(make_session):
+    net = FakeSwitchNet()
+    async with make_session(net) as c:
+        _, out = await apply(
+            c, {"target": "Switch A", "port": 1, "stp_edge": "disabled", "acknowledge_infrastructure": True}
+        )
+    assert ent(net.ov(), 1)["stp_edge_state"] == "disabled"
+    assert out["rollback"]["arguments"]["stp_edge"] == "auto"
+
+
+async def test_edge_on_an_unused_port_is_not_warned(make_session):
+    net = FakeSwitchNet()
+    async with make_session(net) as c:
+        pre = await call(c, {"target": "Switch A", "port": 6, "stp_edge": "enabled"})
+    assert not pre["errors"] and not any("edge port" in w for w in pre["warnings"])
+
+
+async def test_storm_level_is_set_on_a_port_set_by_level(make_session):
+    net = FakeSwitchNet()
+    level_port(net)
+    before = net.ov()
+    async with make_session(net) as c:
+        pre, out = await apply(
+            c,
+            {
+                "target": "Switch A",
+                "port": 5,
+                "storm_control": {"broadcast": {"level": 10}, "multicast": {"enabled": True, "level": 70}},
+            },
+        )
+    e = ent(net.ov(), 5)
+    assert out["verified"] and e["stormctrl_type"] == "level"
+    assert (
+        e["stormctrl_bcast_level"] == 10 and e["stormctrl_mcast_enabled"] is True and e["stormctrl_mcast_level"] == 70
+    )
+    assert not any("switches from" in w for w in pre["warnings"]) and not any(
+        "rate units" in w for w in pre["warnings"]
+    )
+    untouched(before, net.ov(), 5)
+    sc = out["rollback"]["arguments"]["storm_control"]
+    assert sc["broadcast"]["level"] == 99 and sc["multicast"]["enabled"] is None and "mode" not in sc
+
+
+async def test_storm_level_is_refused_on_a_port_set_by_rate_unless_mode_switches(make_session):
+    net = FakeSwitchNet()
+    async with make_session(net) as c:
+        res = await raw(c, {"target": "Switch A", "port": 2, "storm_control": {"broadcast": {"level": 10}}})
+        assert "by rate, not by level" in res and "mode=level" in res
+        # Port 2 has broadcast enabled by rate; switching to level without a broadcast level is refused.
+        res = await raw(c, {"target": "Switch A", "port": 2, "storm_control": {"mode": "level"}})
+        assert "needs a level for every enabled kind: broadcast" in res
+        pre, out = await apply(
+            c, {"target": "Switch A", "port": 2, "storm_control": {"mode": "level", "broadcast": {"level": 5}}}
+        )
+    assert any("switches from rate to level" in w for w in pre["warnings"])
+    e = ent(net.ov(), 2)
+    assert e["stormctrl_type"] == "level" and e["stormctrl_bcast_level"] == 5 and e["stormctrl_bcast_rate"] == 300
+    sc = out["rollback"]["arguments"]["storm_control"]
+    assert sc["mode"] == "rate" and sc["broadcast"]["level"] is None
+
+
+async def test_storm_mode_back_to_rate_from_level(make_session):
+    net = FakeSwitchNet()
+    level_port(net)
+    async with make_session(net) as c:
+        res = await raw(c, {"target": "Switch A", "port": 5, "storm_control": {"mode": "rate"}})
+        assert "needs a rate for every enabled kind: broadcast" in res
+        _, out = await apply(
+            c, {"target": "Switch A", "port": 5, "storm_control": {"mode": "rate", "broadcast": {"rate": 400}}}
+        )
+    e = ent(net.ov(), 5)
+    assert out["verified"] and e["stormctrl_type"] == "rate" and e["stormctrl_bcast_rate"] == 400
+
+
+@pytest.mark.parametrize(
+    "storm,text",
+    [
+        ({"broadcast": {"level": 0}}, "1 to 100"),
+        ({"broadcast": {"level": 101}}, "1 to 100"),
+        ({"broadcast": {"level": 10, "rate": 10}}, "not both"),
+    ],
+)
+async def test_bad_storm_levels_are_refused(make_session, storm, text):
+    net = FakeSwitchNet()
+    level_port(net)
+    async with make_session(net) as c:
+        assert text in await raw(c, {"target": "Switch A", "port": 5, "storm_control": storm})
+    assert net.writes() == []
+
+
+# ------------------------------------------------------------------------------------------------ disable and enable
+def disabled_like_the_ui(e):
+    return (
+        e["native_networkconf_id"] == ""
+        and e["tagged_vlan_mgmt"] == "block_all"
+        and e["port_security_enabled"] is True
+        and e["port_security_mac_address"] == []
+        and e["excluded_networkconf_ids"] == []
+        and "forward" not in e
+    )
+
+
+async def test_disable_a_client_port_as_the_ui_does_and_roll_it_back_with_its_tagging(make_session):
+    net = FakeSwitchNet()
+    ent(net.sw()["port_overrides"], 2)["tagged_vlan_mgmt"] = "block_all"
+    before = net.ov()
+    async with make_session(net) as c:
+        pre, out = await apply(c, {"target": "Switch A", "port": 2, "enabled": False})
+        assert any("switched off" in w and "Sonos Playbar" in w for w in pre["warnings"])
+        sent = net.writes()[0][2]["port_overrides"]
+        assert disabled_like_the_ui(ent(sent, 2))
+        untouched(before, sent, 2)
+        assert out["verified"]
+        args = out["rollback"]["arguments"]
+        assert args == {
+            "action": "update",
+            "target": "Switch A",
+            "port": 2,
+            "enabled": True,
+            "native_network": N_SON,
+            "tagged_vlans": "block_all",
+        }
+        # replaying the rollback switches it back on with the old network and tagging, not every VLAN
+        _, back = await apply(c, args)
+    e = ent(net.ov(), 2)
+    assert e["native_networkconf_id"] == N_SON and e["tagged_vlan_mgmt"] == "block_all"
+    assert e["port_security_enabled"] is False and back["verified"]
+    assert back["rollback"]["arguments"]["enabled"] is False
+
+
+async def test_disable_a_port_without_an_entry_adds_a_disabled_one(make_session):
+    net = FakeSwitchNet()
+    async with make_session(net) as c:
+        pre, out = await apply(c, {"target": "Switch A", "port": 6, "enabled": False})
+    assert disabled_like_the_ui(ent(net.ov(), 6)) and out["verified"]
+    assert any("nothing is connected" in w for w in pre["warnings"])
+
+
+@pytest.mark.parametrize("port,what", [(1, "uplink"), (3, "AP Pro"), (4, "console")])
+async def test_disable_is_refused_on_infrastructure_even_when_acknowledged(make_session, port, what):
+    net = FakeSwitchNet()
+    async with make_session(net) as c:
+        pre = await call(c, {"target": "Switch A", "port": port, "enabled": False, "acknowledge_infrastructure": True})
+    assert any("Disabling it is refused" in e and what in e for e in pre["errors"]), pre["errors"]
+    assert net.writes() == []
+
+
+@pytest.mark.parametrize(
+    "setup,args,text",
+    [
+        (lambda n: None, {"port": 7, "enabled": False}, "custom VLAN tagging"),
+        (
+            lambda n: ent(n.sw()["port_overrides"], 5).update(
+                {"port_security_enabled": True, "port_security_mac_address": ["aa:bb:cc:00:00:01"]}
+            ),
+            {"port": 5, "enabled": False},
+            "port security",
+        ),
+        (on_profile, {"port": 5, "enabled": False}, "port profile"),
+        (lambda n: None, {"port": 5, "enabled": False, "native_network": "LAN_IoT"}, "only taken with enabled=true"),
+        (lambda n: None, {"port": 5, "enabled": False, "isolation": True}, "not isolation"),
+        (lambda n: None, {"port": 5, "tagged_vlans": "allow_all"}, "only taken with enabled=true"),
+        (lambda n: None, {"port": 6, "enabled": True}, "nothing to enable"),
+    ],
+)
+async def test_bad_disable_and_enable_requests_are_refused(make_session, setup, args, text):
+    net = FakeSwitchNet()
+    setup(net)
+    async with make_session(net) as c:
+        res = await raw(c, {"target": "Switch A", **args})
+    assert text in res, res
+    assert net.writes() == []
+
+
+async def test_enable_needs_network_and_tagging_and_a_disabled_port_takes_only_a_name(make_session):
+    net = FakeSwitchNet()
+    async with make_session(net) as c:
+        await apply(c, {"target": "Switch A", "port": 5, "enabled": False})
+        n = len(net.writes())
+        res = await raw(c, {"target": "Switch A", "port": 5, "enabled": True, "native_network": "LAN_IoT"})
+        assert "needs native_network and tagged_vlans" in res
+        assert "switch it on first" in await raw(c, {"target": "Switch A", "port": 5, "isolation": True})
+        _, out = await apply(c, {"target": "Switch A", "port": 5, "name": "spare (off)"})
+        assert out["verified"] and disabled_like_the_ui(ent(net.ov(), 5))
+        pre, out = await apply(
+            c,
+            {
+                "target": "Switch A",
+                "port": 5,
+                "enabled": True,
+                "native_network": "LAN_IoT",
+                "tagged_vlans": "allow_all",
+            },
+        )
+    e = ent(net.ov(), 5)
+    assert e["native_networkconf_id"] == N_IOT and e["tagged_vlan_mgmt"] == "auto" and out["verified"]
+    assert any("switched back on" in w for w in pre["warnings"]) and len(net.writes()) == n + 2
+
+
+async def test_a_port_the_console_reports_disabled_is_recognised(make_session):
+    net = FakeSwitchNet()
+    ent(net.sw()["port_overrides"], 5).update(
+        {
+            "forward": "disabled",
+            "native_networkconf_id": "",
+            "tagged_vlan_mgmt": "block_all",
+            "port_security_enabled": True,
+        }
+    )
+    async with make_session(net) as c:
+        res = await raw(c, {"target": "Switch A", "port": 5, "enabled": False})
+        assert "already disabled" in res, res
+        assert "already enabled" in await raw(c, {"target": "Switch A", "port": 2, "enabled": True})
+    assert net.writes() == []
+
+
+async def test_enable_and_disable_verify_when_the_console_drops_the_empty_exclusion_list(make_session):
+    # Seen live (2026-12-10): the console does not store an empty excluded_networkconf_ids, and fills forward itself.
+    net = FakeSwitchNet()
+
+    def like_the_console(arr):
+        for e in arr:
+            if e.get("excluded_networkconf_ids") == []:
+                del e["excluded_networkconf_ids"]
+        return arr
+
+    net.mutate = like_the_console
+    async with make_session(net) as c:
+        _, off = await apply(c, {"target": "Switch A", "port": 5, "enabled": False})
+        args = {
+            "target": "Switch A",
+            "port": 5,
+            "enabled": True,
+            "native_network": "LAN_IoT",
+            "tagged_vlans": "block_all",
+        }
+        _, on = await apply(c, args)
+    assert off["verified"] and on["verified"], (off.get("mismatches"), on.get("mismatches"))
+
+
 async def test_storm_rate_is_refused_on_a_port_set_by_level(make_session):
     net = FakeSwitchNet()
     ent(net.sw()["port_overrides"], 5).update(
@@ -644,3 +913,24 @@ async def test_generic_tool_refuses_the_device_settings_write(make_session):
             },
         )
     assert TOOL in res.content[0].text and net.writes() == []
+
+
+# ------------------------------------------------------------------------------------------------ provisioning
+async def test_a_device_still_provisioning_after_the_window_is_waited_for(make_session):
+    # Seen live (2026-12-10): a gateway re-provisions for about 30 s, as long as the default window.
+    net = FakeSwitchNet()
+    net.provisioning_reads = 6  # about 2 s of state 5 at the test's 0.33 s interval; the window is 1 s
+    async with make_session(net) as c:
+        _, out = await apply(c, {"target": "Switch A", "port": 5, "isolation": True})
+    assert out["applied"] and out["guard"]["probe_after"] == "ok", out
+    assert len(net.writes()) == 1 and ent(net.ov(), 5)["isolation"] is True
+
+
+async def test_a_device_that_never_finishes_provisioning_is_restored(make_session):
+    net = FakeSwitchNet()
+    net.provisioning_reads = 1000
+    async with make_session(net, provision_wait=1.0) as c:
+        _, out = await apply(c, {"target": "Switch A", "port": 5, "isolation": True})
+    assert out["guard"]["auto_restored"] is True, out
+    assert "still provisioning" in out["guard"]["probe_after"]
+    assert len(net.writes()) == 2 and not ent(net.ov(), 5).get("isolation")

@@ -94,7 +94,7 @@ TYPED_WRITE_TOOLS = {
     "patchFirewallPolicy": "unifi_console_firewall_policy",
     "deleteFirewallPolicy": "unifi_console_firewall_policy",
     "updateFirewallPolicyOrdering": "unifi_console_firewall_policy",
-    "updateDeviceSettings": "unifi_console_switch_port (port settings) or unifi_console_device (name, LED, disable/enable, management)",
+    "updateDeviceSettings": "unifi_console_switch_port (port settings), unifi_console_ap_radio (radios) or unifi_console_device (name, LED, disable/enable, management)",
     "deviceManagerCommand": "unifi_console_device",
     "siteManagerCommand": "unifi_console_device",
     "createWlanConfig": "unifi_console_wifi",

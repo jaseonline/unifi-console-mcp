@@ -189,6 +189,8 @@ class Settings:
     # DNS safety probe used by settings whose change can stop DNS (see dnsprobe.py). Empty server = the gateway on the console's LAN.
     dns_probe_server: str = ""
     dns_probe_window: float = 30.0
+    # Extra seconds the device health guard waits for a device that is still provisioning when the window ends.
+    provision_wait: float = 120.0
     dns_probe_force_fail: bool = (
         False  # test switch: makes the probe after a change report failure, to prove the automatic restore
     )
@@ -258,6 +260,7 @@ class Settings:
             max_chars=int(_env("UNIFI_CONSOLE_MAX_CHARS", "40000") or 40000),
             dns_probe_server=_env("UNIFI_CONSOLE_DNS_PROBE_SERVER").strip(),
             dns_probe_window=float(_env("UNIFI_CONSOLE_DNS_PROBE_WINDOW", "30") or 30),
+            provision_wait=float(_env("UNIFI_CONSOLE_PROVISION_WAIT", "120") or 120),
             dns_probe_force_fail=_flag("UNIFI_CONSOLE_DNS_PROBE_FORCE_FAIL", False),
             log_level=_log_level(_env("UNIFI_CONSOLE_LOG_LEVEL")),
         )

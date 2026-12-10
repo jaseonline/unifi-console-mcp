@@ -60,6 +60,9 @@ def rows():
             "adopted": True,
             "uptime": 90000,
             "stp_priority": "8192",
+            "stp_version": "rstp",
+            "jumboframe_enabled": True,
+            "flowctrl_enabled": True,
             "mgmt_network_id": PRIVATE,
             "uplink": {"uplink_mac": GW},
             "port_table": [
@@ -103,6 +106,8 @@ class FakeDevices:
         )
         self.restart_works = restart_works
         self.log: list[tuple[str, str, object]] = []
+        # Live 2026-12-10: every switch is excluded from the site-wide switch settings. None = the read fails.
+        self.global_switch: dict[str, Any] | None = {"key": "global_switch", "switch_exclusions": [SW.upper()]}
 
     def basic(self):
         keys = ("_id", "mac", "name", "type", "adopted", "state", "disabled")
@@ -123,6 +128,10 @@ class FakeDevices:
             return ok(self.basic())
         if path == API + "/rest/networkconf":
             return ok(NETS)
+        if path == API + "/get/setting/global_switch":
+            if self.global_switch is None:
+                return httpx.Response(500, json={})
+            return ok([copy.deepcopy(self.global_switch)])
         if path.startswith(API + "/rest/device/") and method == "PUT":
             row = next((r for r in self.rows if r["_id"] == path.rsplit("/", 1)[1]), None)
             if row is None:
@@ -279,6 +288,55 @@ async def test_stp_priority_only_on_a_switch(make_session):
     async with make_session(FakeDevices()) as c:
         pre = await call(c, {"action": "update", "target": "AP-Lounge", "stp_priority": 4096})
         assert "only applies to a switch" in " ".join(pre["errors"])
+
+
+async def test_stp_version_is_tier_c_and_sends_only_the_changed_fields(make_session):
+    net = FakeDevices()
+    async with make_session(net) as c:
+        params = {"action": "update", "target": "Switch-Core", "stp_version": "stp", "jumbo_frames": False}
+        pre = await call(c, params)
+        assert pre["tier"] == "C" and pre["errors"] == []
+        assert pre["request"]["body"] == {"stp_version": "stp", "jumboframe_enabled": False}
+        assert any("recompute its topology" in w for w in pre["warnings"])
+        assert any("Jumbo" in w for w in pre["warnings"]) is False  # only warned when switching jumbo frames on
+        assert not any("not excluded" in w for w in pre["warnings"])
+        out = await call(
+            c, {**params, "confirm": True, "fingerprint": pre["fingerprint"], "approval_note": "plan 10 Dec"}
+        )
+    assert out["verified"] is True
+    assert net.writes() == [("PUT", API + "/rest/device/id-sw", {"stp_version": "stp", "jumboframe_enabled": False})]
+    args = out["rollback"]["arguments"]
+    assert args["stp_version"] == "rstp" and args["jumbo_frames"] is True and "flow_control" not in args
+
+
+async def test_flow_control_alone_is_tier_b(make_session):
+    net = FakeDevices()
+    async with make_session(net) as c:
+        pre = await call(c, {"action": "update", "target": "Switch-Core", "flow_control": False})
+    assert pre["tier"] == "B" and pre["request"]["body"] == {"flowctrl_enabled": False}
+
+
+async def test_switch_settings_warn_when_the_site_settings_decide(make_session):
+    net = FakeDevices()
+    net.global_switch = {"key": "global_switch", "switch_exclusions": []}
+    async with make_session(net) as c:
+        pre = await call(c, {"action": "update", "target": "Switch-Core", "jumbo_frames": False})
+    assert any("not excluded from the site-wide switch settings" in w for w in pre["warnings"])
+
+
+async def test_switch_settings_warn_when_the_site_settings_cannot_be_read(make_session):
+    net = FakeDevices()
+    net.global_switch = None
+    async with make_session(net) as c:
+        pre = await call(c, {"action": "update", "target": "Switch-Core", "flow_control": False})
+    assert pre["errors"] == [] and any("could not be read" in w for w in pre["warnings"])
+
+
+@pytest.mark.parametrize("field, value", [("stp_version", "stp"), ("jumbo_frames", True), ("flow_control", False)])
+async def test_switch_settings_only_apply_to_a_switch(make_session, field, value):
+    async with make_session(FakeDevices()) as c:
+        pre = await call(c, {"action": "update", "target": "AP-Lounge", field: value})
+    assert "only applies to a switch" in " ".join(pre["errors"])
 
 
 async def test_unchanged_update_sends_nothing(make_session):
