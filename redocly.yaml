@@ -33,8 +33,16 @@ recheck:
       assertions:
         capitalization:
           match: $sentence
-          # UniFi product and UI names, and acronyms, keep their casing in headings.
-          exceptions: [UniFi Console, Network, Control Plane, Admin, QoS, Wi-Fi]
+          # UniFi and Claude product and UI names, and acronyms, keep their casing in headings.
+          exceptions:
+            - UniFi Console
+            - Network
+            - Control Plane
+            - Admin
+            - QoS
+            - Wi-Fi
+            - Claude Desktop
+            - Claude Code
     recheck/consistency:
       exceptions:
         lines:
