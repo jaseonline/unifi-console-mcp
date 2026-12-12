@@ -1,0 +1,44 @@
+/* Custom brand colors */
+
+/* Default color variables (used as fallbacks) and fonts (loaded through `links` in redocly.yaml) */
+:root {
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --link-text-color: #1668dc;
+  --sidebar-background-color: #f8fafc;
+  --sidebar-active-background-color: #e2e8f0;
+  --text-color: #1f2937;
+  --bg-overlay: #f2f2f2;
+  --font-family-base: "IBM Plex Sans", system-ui, sans-serif;
+  --font-family-monospaced: "IBM Plex Mono", ui-monospace, monospace;
+  --font-family-headings: "IBM Plex Sans", system-ui, sans-serif;
+  --panel-font-family: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+/* Light mode specific styling */
+:root.light {
+  --sidebar-background-color: #fff;
+  --sidebar-active-background-color: var(--color-purple-2);
+  --text-color: #374151;
+  --navbar-background-color: #fff;
+}
+
+/* Dark mode specific styling */
+:root.dark {
+  --color-primary: #60a5fa;
+  --color-primary-hover: #3b82f6;
+  --link-text-color: #60a5fa;
+  --sidebar-background-color: #1e293b;
+  --sidebar-active-background-color: #334155;
+  --text-color: #f1f5f9;
+  --bg-overlay: #374151;
+  --navbar-background-color: #0f172a;
+}
+
+/* Custom fonts
+@font-face {
+  font-family: 'BrandFont';
+  src: url('../static/fonts/brand-font-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+} */

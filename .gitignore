@@ -33,6 +33,9 @@ _pub/
 dist/
 *.mcpb
 
+# Redocly score output
+redocly-score.json
+
 # openapi-format output (copies of the spec)
 src/unifi_console_mcp/formatted*.yaml
 

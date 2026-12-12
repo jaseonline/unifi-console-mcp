@@ -1,7 +1,15 @@
 openapi:
+  downloadUrls:
+    - title: Download UniFi API for unifi-console-mcp
+      url: "https://raw.githubusercontent.com/jaseonline/unifi-console-mcp/refs/heads/main/src/unifi_console_mcp/openapi.yaml"
   hideDownloadButtons: false
   sanitize: true
   hideReplay: false
+  hideSchemaTitles: false
+  onlyRequiredInSamples: false
+  showExtensions: true
+  showSchemaCatalogLinks: true
+  sortRequiredPropsFirst: true
 asyncapi:
   jsonSamplesDepth: 4
 graphql:
@@ -9,10 +17,17 @@ graphql:
 logo:
   image: src/unifi_console_mcp/assets/unifi-dark.svg
   altText: UniFi Console MCP
+  link: https://jaseonline.github.io/unifi-console-mcp/
+  srcSet: "./src/unifi_console_mcp/assets/unifi-light.svg light, ./src/unifi_console_mcp/assets/unifi-dark.svg dark"
 colorMode:
   modes:
     - "dark"
     - "light"
+links:
+  - href: https://fonts.gstatic.com
+    rel: preconnect
+  - href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&family=IBM+Plex+Sans:ital,wdth,wght@0,75..100,100..700;1,75..100,100..700&display=swap"
+    rel: stylesheet
 extends:
   - recommended # OpenAPI lint ruleset (the default when no config exists); suppressions in .redocly.lint-ignore.yaml
   - recheck/markdown

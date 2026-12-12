@@ -4,6 +4,13 @@ All notable changes to this project. Versions follow `__version__` in `src/unifi
 
 ## Unreleased
 
+- OpenAPI spec: controller (`/api/s/{site}`) responses are now plain objects with `meta` and `data`, not `allOf` of `LegacyEnvelope` and a `data` override. The new `LegacyMeta` schema describes `meta.rc` and `meta.msg`. Counters, byte totals and epoch timestamps have `minimum: 0`, and controller MAC fields refer to `MacAddress`. The responses themselves are unchanged. The Redocly agent-readiness score goes from 64.4 to 67.9.
+- OpenAPI spec, request side:
+  - Request-body examples for the 16 write operations that had none, from the bodies their descriptions record. They appear in the API reference; `unifi_console_describe_operation` returns the body schema, not its examples. A new test checks that every request example in the spec, single or named, matches its schema.
+  - About 230 property descriptions, mainly in the bodies the typed tools send: networks, port profiles and port overrides, SSIDs, zone firewall policies, connection-tracking timeouts, global switch settings, static routes, QoS rules, schedules and traffic routes.
+  - Ranges the tools already enforce: VLAN 1 to 4094 and DHCP lease 60 to 31,536,000 seconds. Schedule times must be `HH:MM`.
+  - Meanings inferred from field names are marked as not verified.
+
 ## 0.4.1
 
 - `scripts/` is split by what a script can do: `read/` (read-only checks and probes), `live/` (the `*_live_check.py` write checks), `writes/` (backups, recovery and one-off writes) and `har/` (capture helpers). Run them from the repository root as before, with the new path, for example `uv run scripts/live/port_forward_live_check.py`. The tests for scripts moved to `tests/scripts/`.

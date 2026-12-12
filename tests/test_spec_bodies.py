@@ -47,3 +47,32 @@ def test_literal_path_beats_placeholder():
 def test_get_and_unknown_paths_are_ignored():
     assert SpecBodies.get().errors(httpx.Request("GET", f"{BASE}/qos-rules")) == []
     assert SpecBodies.get().errors(_req("POST", "https://console.test/nowhere", {"a": 1})) == []
+
+
+def test_request_examples_match_their_schemas():
+    # Examples are documentation someone may copy, so each must be a body the spec accepts: both the single
+    # `example` and every named `examples[*].value`.
+    from unifi_console_mcp.registry import _load_spec
+
+    bodies = SpecBodies.get()
+    spec = _load_spec(None)
+    checked, errors = 0, []
+    for path, item in spec["paths"].items():
+        for method, op in item.items():
+            media = (
+                op.get("requestBody", {}).get("content", {}).get("application/json", {}) if isinstance(op, dict) else {}
+            )
+            if "schema" not in media:
+                continue
+            samples = [("example", media["example"])] if "example" in media else []
+            samples += [(name, ex["value"]) for name, ex in (media.get("examples") or {}).items() if "value" in ex]
+            pointer = "/paths/{}/{}/requestBody/content/application~1json/schema".format(
+                path.replace("~", "~0").replace("/", "~1"), method
+            )
+            for name, sample in samples:
+                checked += 1
+                errors += [
+                    f"{op['operationId']} ({name}): {e.message}" for e in bodies._validator(pointer).iter_errors(sample)
+                ]
+    assert checked >= 32
+    assert errors == []

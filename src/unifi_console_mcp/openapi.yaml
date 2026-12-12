@@ -1160,6 +1160,7 @@ paths:
         required: true
         content:
           application/json:
+            example: {"orderedFirewallPolicyIds": {"beforeSystemDefined": ["6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4f"], "afterSystemDefined": []}}
             schema: {$ref: '#/components/schemas/FirewallPolicyOrdering'}
       responses:
         '200':
@@ -1303,6 +1304,7 @@ paths:
         required: true
         content:
           application/json:
+            example: {"type": "IPV4", "name": "Block guest subnet to server", "description": "", "enabled": false, "action": "BLOCK", "sourceFilter": {"type": "IP_ADDRESSES_OR_SUBNETS", "ipAddressesOrSubnets": ["192.0.2.0/24"]}, "destinationFilter": {"type": "IP_ADDRESSES_OR_SUBNETS", "ipAddressesOrSubnets": ["198.51.100.10"]}, "protocolFilter": ["TCP"]}
             schema: {$ref: '#/components/schemas/AclRuleWrite'}
       responses:
         '201':
@@ -1343,6 +1345,7 @@ paths:
         required: true
         content:
           application/json:
+            example: {"type": "IPV4", "name": "Block guest subnet to server", "description": "", "enabled": true, "action": "BLOCK", "sourceFilter": {"type": "IP_ADDRESSES_OR_SUBNETS", "ipAddressesOrSubnets": ["192.0.2.0/24"]}, "destinationFilter": {"type": "IP_ADDRESSES_OR_SUBNETS", "ipAddressesOrSubnets": ["198.51.100.10"]}, "protocolFilter": ["TCP"]}
             schema: {$ref: '#/components/schemas/AclRuleWrite'}
       responses:
         '200':
@@ -1394,6 +1397,7 @@ paths:
         required: true
         content:
           application/json:
+            example: {"orderedAclRuleIds": ["6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4f", "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"]}
             schema: {$ref: '#/components/schemas/AclRuleOrdering'}
       responses:
         '200':
@@ -2070,9 +2074,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/LegacyHealth'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/LegacyHealth'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/stat/sysinfo:
@@ -2090,9 +2093,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/LegacySysInfo'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/LegacySysInfo'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/stat/sdn:
@@ -2110,21 +2112,21 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties:
-                      data:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: true
-                          properties:
-                            enabled: {type: boolean, description: 'Remote access switched on'}
-                            connected: {type: boolean, description: 'Connected to the UI cloud now'}
-                            is_cloud_key: {type: boolean}
-                            is_udm: {type: boolean}
-                            ubic_env: {type: string, description: 'UI cloud environment', examples: [prod]}
-                            has_sso_auth: {type: boolean, description: 'UI account (SSO) sign-in configured'}
+                type: object
+                properties:
+                  meta: {$ref: '#/components/schemas/LegacyMeta'}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        enabled: {type: boolean, description: 'Remote access switched on'}
+                        connected: {type: boolean, description: 'Connected to the UI cloud now'}
+                        is_cloud_key: {type: boolean}
+                        is_udm: {type: boolean}
+                        ubic_env: {type: string, description: 'UI cloud environment', examples: [prod]}
+                        has_sso_auth: {type: boolean, description: 'UI account (SSO) sign-in configured'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/stat/widget/warnings:
@@ -2142,9 +2144,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/SiteWarnings'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/SiteWarnings'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/stat/event:
@@ -2166,9 +2167,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/LegacyEvent'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/LegacyEvent'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/stat/alarm:
@@ -2188,9 +2188,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/LegacyEvent'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/LegacyEvent'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/cmd/backup:
@@ -2264,9 +2263,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/CurrentChannels'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/CurrentChannels'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/stat/device:
@@ -2284,9 +2282,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/LegacyDevice'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/LegacyDevice'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
     post:
@@ -2310,9 +2307,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/LegacyDevice'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/LegacyDevice'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/stat/device-basic:
@@ -2330,9 +2326,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/LegacyDeviceBasic'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/LegacyDeviceBasic'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/device:
@@ -2570,9 +2565,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/LegacyDevice'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/LegacyDevice'}}}
         '400': {$ref: '#/components/responses/LegacyBadRequest'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -2669,9 +2663,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/LegacyDevice'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/LegacyDevice'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/cmd/devmgr:
@@ -2973,20 +2966,19 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - type: object
-                    properties:
-                      data:
-                        type: array
-                        maxItems: 1
-                        items:
-                          anyOf:
-                            - {$ref: '#/components/schemas/SettingRadioAi'}
-                            - {$ref: '#/components/schemas/SettingTestAndCommit'}
-                            - {$ref: '#/components/schemas/SettingDeviceSupervision'}
-                            - {$ref: '#/components/schemas/SettingGlobalSwitch'}
-                            - {type: object, required: [key], additionalProperties: true, properties: {key: {type: string}}}
+                type: object
+                properties:
+                  meta: {$ref: '#/components/schemas/LegacyMeta'}
+                  data:
+                    type: array
+                    maxItems: 1
+                    items:
+                      anyOf:
+                        - {$ref: '#/components/schemas/SettingRadioAi'}
+                        - {$ref: '#/components/schemas/SettingTestAndCommit'}
+                        - {$ref: '#/components/schemas/SettingDeviceSupervision'}
+                        - {$ref: '#/components/schemas/SettingGlobalSwitch'}
+                        - {type: object, required: [key], additionalProperties: true, properties: {key: {type: string}}}
         '400': {$ref: '#/components/responses/LegacyBadRequest'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -3397,9 +3389,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/ActiveClient'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/ActiveClient'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/rest/user:
@@ -3417,9 +3408,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/KnownClient'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/KnownClient'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
     post:
@@ -3793,9 +3783,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/LegacyNetworkConf'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/LegacyNetworkConf'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
     post:
@@ -3869,6 +3858,7 @@ paths:
         required: true
         content:
           application/json:
+            example: {"id": ["0123456789abcdef01234567"], "data": {"enabled": false}}
             schema: {type: object, required: [id, data], properties: {id: {type: array, items: {type: string}, description: 'Network ids'}, data: {type: object, description: 'Fields to set on every listed network. Only `enabled` was captured.', properties: {enabled: {type: boolean}}}}}
       responses:
         '200': {$ref: '#/components/responses/LegacyList'}
@@ -3917,9 +3907,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/FirewallGroup'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/FirewallGroup'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
     post:
@@ -3937,6 +3926,7 @@ paths:
         required: true
         content:
           application/json:
+            example: {"_id": null, "name": "Printers", "description": "", "group_type": "address-group", "group_members": ["192.0.2.20", "192.0.2.21"], "source": "static"}
             schema: {$ref: '#/components/schemas/FirewallGroup'}
       responses:
         '200': {$ref: '#/components/responses/LegacyOk'}
@@ -4498,7 +4488,7 @@ paths:
                         country: {type: string, description: 'ISO 3166-1 alpha-2', examples: [GB]}
                         bytes_received: {type: integer}
                         bytes_transmitted: {type: integer}
-                        total_bytes: {type: integer}
+                        total_bytes: {type: integer, minimum: 0}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/aggregated-dashboard:
@@ -4812,8 +4802,8 @@ paths:
                 properties:
                   data: {type: array, items: {$ref: '#/components/schemas/SystemLogEntry'}}
                   page_number: {type: integer}
-                  total_element_count: {type: integer}
-                  total_page_count: {type: integer}
+                  total_element_count: {type: integer, minimum: 0}
+                  total_page_count: {type: integer, minimum: 0}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/system-log/filter-data:
@@ -5052,6 +5042,7 @@ paths:
         required: true
         content:
           application/json:
+            example: [{"_id": "0123456789abcdef01234567", "enabled": false}]
             schema: {type: array, items: {type: object, required: [_id, enabled], properties: {_id: {type: string}, enabled: {type: boolean}}}}
       responses:
         '200':
@@ -5081,6 +5072,7 @@ paths:
         required: true
         content:
           application/json:
+            example: {"before_predefined_ids": ["0123456789abcdef01234568", "0123456789abcdef01234567"], "after_predefined_ids": [], "source_zone_id": "0123456789abcdef01234569", "destination_zone_id": "0123456789abcdef0123456a"}
             schema: {type: object, required: [before_predefined_ids, after_predefined_ids, source_zone_id, destination_zone_id], properties: {before_predefined_ids: {type: array, items: {type: string}, description: 'Custom policies above the system policies, in the new order'}, after_predefined_ids: {type: array, items: {type: string}, description: 'Custom policies below the system policies, in the new order'}, source_zone_id: {type: string}, destination_zone_id: {type: string}}}
       responses:
         '200': {description: OK}
@@ -5105,6 +5097,7 @@ paths:
         required: true
         content:
           application/json:
+            example: ["0123456789abcdef01234567"]
             schema: {type: array, items: {type: string}}
       responses:
         '204': {description: 'Deleted (the only status seen in live writes)'}
@@ -5259,6 +5252,7 @@ paths:
         required: true
         content:
           application/json:
+            example: {"enabled": false, "name": "Game server", "pfwd_interface": "wan", "destination_ip": "any", "destination_ips": [], "dst_port": "58699", "fwd": "192.0.2.30", "fwd_port": "58699", "proto": "tcp_udp", "src_limiting_enabled": false, "log": false}
             schema: {$ref: '#/components/schemas/PortForwardBody'}
       responses:
         '200': {$ref: '#/components/responses/LegacyList'}
@@ -5282,6 +5276,7 @@ paths:
         required: true
         content:
           application/json:
+            example: {"name": "Game server (TCP only)", "proto": "tcp"}
             schema: {$ref: '#/components/schemas/PortForwardBody'}
       responses:
         '200': {$ref: '#/components/responses/LegacyList'}
@@ -5322,9 +5317,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/SiteSettingRecord'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/SiteSettingRecord'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/get/setting/{key}:
@@ -5350,9 +5344,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/SiteSettingRecord'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/SiteSettingRecord'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/v2/api/site/{site}/described-features:
@@ -5598,9 +5591,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/WlanConfLegacy'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/WlanConfLegacy'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
     post:
@@ -5704,9 +5696,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/PortProfile'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/PortProfile'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
     post:
@@ -5731,9 +5722,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/PortProfile'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/PortProfile'}}}
         '400': {$ref: '#/components/responses/LegacyBadRequest'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -5776,9 +5766,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/PortProfile'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/PortProfile'}}}
         '400': {$ref: '#/components/responses/LegacyBadRequest'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -6066,9 +6055,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/StaticRoute'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/StaticRoute'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
     post:
@@ -6095,9 +6083,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/StaticRoute'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/StaticRoute'}}}
         '400': {$ref: '#/components/responses/LegacyBadRequest'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -6128,9 +6115,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/StaticRoute'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/StaticRoute'}}}
         '400': {$ref: '#/components/responses/LegacyBadRequest'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -6161,9 +6147,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/BandwidthProfile'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/BandwidthProfile'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/rest/radiusprofile:
@@ -6181,9 +6166,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/RadiusProfileLegacy'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/RadiusProfileLegacy'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/rest/scheduletask:
@@ -6201,9 +6185,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {$ref: '#/components/schemas/ScheduledTask'}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {$ref: '#/components/schemas/ScheduledTask'}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/rest/dhcpoption:
@@ -6308,18 +6291,17 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - type: object
-                    properties:
-                      data:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            code: {type: string, examples: ['826']}
-                            key: {type: string, examples: [GB]}
-                            name: {type: string, examples: [United Kingdom]}
+                type: object
+                properties:
+                  meta: {$ref: '#/components/schemas/LegacyMeta'}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code: {type: string, examples: ['826']}
+                        key: {type: string, examples: [GB]}
+                        name: {type: string, examples: [United Kingdom]}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/stat/s/{site}/hotspotpackages:
@@ -6381,7 +6363,7 @@ paths:
                         desc: {type: string, examples: [Default]}
                         role: {type: string, examples: [admin]}
                         permissions: {type: array, items: {type: string}}
-                        device_count: {type: integer}
+                        device_count: {type: integer, minimum: 0}
                         is_active: {type: boolean}
                         timezone: {type: string, examples: [Europe/London]}
                   system:
@@ -6636,6 +6618,7 @@ paths:
         required: true
         content:
           application/json:
+            example: ["0123456789abcdef01234567"]
             schema: {type: array, items: {type: string}}
       responses:
         '200': {description: 'Deleted (empty body)'}
@@ -6847,7 +6830,7 @@ paths:
                           filename: {type: string}
                           fileKey: {type: string}
                           size: {type: integer}
-                          time: {type: integer, description: 'Unix epoch milliseconds'}
+                          time: {type: integer, minimum: 0, description: 'Unix epoch milliseconds'}
                           metadata: {type: object, additionalProperties: true, description: 'As `ConsoleBackup.metadata`, plus `encryption-version`'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -6937,7 +6920,7 @@ paths:
                             - {$ref: '#/components/schemas/ConsoleRole'}
                             - type: object
                               properties:
-                                users_count: {type: integer}
+                                users_count: {type: integer, minimum: 0}
                                 permissions:
                                   type: array
                                   items:
@@ -7170,7 +7153,7 @@ paths:
                 username: {type: string}
                 password: {type: string, format: password, writeOnly: true}
                 only_local_account: {type: boolean}
-                onboard_time: {type: integer, description: 'Epoch seconds'}
+                onboard_time: {type: integer, minimum: 0, description: 'Epoch seconds'}
                 avatar_url: {type: string}
             examples:
               localLogin: {summary: 'Give the user a local login', value: {username: new.user, password: '********', only_local_account: true}}
@@ -7220,6 +7203,7 @@ paths:
         required: true
         content:
           application/json:
+            example: {"role_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"}
             schema:
               type: object
               required: [role_id]
@@ -7302,7 +7286,7 @@ paths:
                       data:
                         type: object
                         properties:
-                          invited_at: {type: integer}
+                          invited_at: {type: integer, minimum: 0}
                           expired: {type: boolean}
                           devices: {type: array, items: {type: object, additionalProperties: true}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
@@ -7793,26 +7777,26 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/LegacyEnvelope'
-                  - properties:
-                      data:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: true
-                          properties:
-                            _id: {type: string}
-                            name: {type: string, examples: [default]}
-                            desc: {type: string}
-                            role: {type: string}
-                            role_hotspot: {type: boolean}
-                            device_count: {type: integer}
-                            external_id: {type: string}
-                            anonymous_id: {type: string}
-                            location_lat: {type: number}
-                            location_lng: {type: number}
-                            attr_no_delete: {type: boolean}
+                type: object
+                properties:
+                  meta: {$ref: '#/components/schemas/LegacyMeta'}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        _id: {type: string}
+                        name: {type: string, examples: [default]}
+                        desc: {type: string}
+                        role: {type: string}
+                        role_hotspot: {type: boolean}
+                        device_count: {type: integer, minimum: 0}
+                        external_id: {type: string}
+                        anonymous_id: {type: string}
+                        location_lat: {type: number}
+                        location_lng: {type: number}
+                        attr_no_delete: {type: boolean}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -7832,22 +7816,22 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/LegacyEnvelope'
-                  - properties:
-                      data:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: true
-                          properties:
-                            _id: {type: string}
-                            interface: {type: string, examples: [wan]}
-                            service: {type: string}
-                            server: {type: string}
-                            host_name: {type: string}
-                            login: {type: string}
-                            x_password: {type: string, description: 'Always redacted'}
+                type: object
+                properties:
+                  meta: {$ref: '#/components/schemas/LegacyMeta'}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        _id: {type: string}
+                        interface: {type: string, examples: [wan]}
+                        service: {type: string}
+                        server: {type: string}
+                        host_name: {type: string}
+                        login: {type: string}
+                        x_password: {type: string, description: 'Always redacted'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
     post:
@@ -8012,27 +7996,27 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/LegacyEnvelope'
-                  - properties:
-                      data:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: true
-                          properties:
-                            _id: {type: string}
-                            code: {type: string, description: 'Guest access code (sensitive)'}
-                            note: {type: string}
-                            admin_name: {type: string}
-                            create_time: {type: integer, description: 'Epoch seconds'}
-                            duration: {type: integer, description: 'Minutes'}
-                            quota: {type: integer}
-                            used: {type: integer}
-                            valid: {type: boolean}
-                            for_hotspot: {type: boolean}
-                            status: {type: string, examples: [VALID_ONE]}
-                            status_expires: {type: integer}
+                type: object
+                properties:
+                  meta: {$ref: '#/components/schemas/LegacyMeta'}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        _id: {type: string}
+                        code: {type: string, description: 'Guest access code (sensitive)'}
+                        note: {type: string}
+                        admin_name: {type: string}
+                        create_time: {type: integer, minimum: 0, description: 'Epoch seconds'}
+                        duration: {type: integer, description: 'Minutes'}
+                        quota: {type: integer}
+                        used: {type: integer}
+                        valid: {type: boolean}
+                        for_hotspot: {type: boolean}
+                        status: {type: string, examples: [VALID_ONE]}
+                        status_expires: {type: integer}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -8056,37 +8040,37 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/LegacyEnvelope'
-                  - properties:
-                      data:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: true
-                          properties:
-                            _id: {type: string}
-                            mac: {$ref: '#/components/schemas/MacAddress'}
-                            name: {type: string}
-                            hostname: {type: string}
-                            fixed_ip: {type: string}
-                            use_fixedip: {type: boolean}
-                            blocked: {type: boolean}
-                            is_guest: {type: boolean}
-                            is_wired: {type: boolean}
-                            first_seen: {type: integer}
-                            last_seen: {type: integer}
-                            last_ip: {type: string}
-                            last_uplink_mac: {type: string}
-                            last_uplink_name: {type: string}
-                            oui: {type: string}
-                            usergroup_id: {type: string}
-                            network_id: {type: string}
-                            ap_mac: {type: string}
-                            essid: {type: string}
-                            channel: {type: integer}
-                            radio: {type: string}
-                            anomalies: {type: integer}
+                type: object
+                properties:
+                  meta: {$ref: '#/components/schemas/LegacyMeta'}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        _id: {type: string}
+                        mac: {$ref: '#/components/schemas/MacAddress'}
+                        name: {type: string}
+                        hostname: {type: string}
+                        fixed_ip: {type: string}
+                        use_fixedip: {type: boolean}
+                        blocked: {type: boolean}
+                        is_guest: {type: boolean}
+                        is_wired: {type: boolean}
+                        first_seen: {type: integer, minimum: 0}
+                        last_seen: {type: integer, minimum: 0}
+                        last_ip: {type: string}
+                        last_uplink_mac: {$ref: '#/components/schemas/MacAddress'}
+                        last_uplink_name: {type: string}
+                        oui: {type: string}
+                        usergroup_id: {type: string}
+                        network_id: {type: string}
+                        ap_mac: {$ref: '#/components/schemas/MacAddress'}
+                        essid: {type: string}
+                        channel: {type: integer}
+                        radio: {type: string}
+                        anomalies: {type: integer}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -8109,32 +8093,32 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/LegacyEnvelope'
-                  - properties:
-                      data:
-                        type: array
-                        items:
+                type: object
+                properties:
+                  meta: {$ref: '#/components/schemas/LegacyMeta'}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        mac: {$ref: '#/components/schemas/MacAddress'}
+                        spectrum_scanning: {type: boolean}
+                        quickscan_scanning: {type: boolean}
+                        quick_scan_state:
                           type: object
-                          additionalProperties: true
                           properties:
-                            mac: {$ref: '#/components/schemas/MacAddress'}
-                            spectrum_scanning: {type: boolean}
-                            quickscan_scanning: {type: boolean}
-                            quick_scan_state:
-                              type: object
-                              properties:
-                                in_progress: {type: boolean}
-                                last_band: {type: string}
-                                last_width: {type: string}
-                            scans:
-                              type: array
-                              items:
-                                type: object
-                                properties:
-                                  name: {type: string}
-                                  radio: {type: string}
-                                  spectrum_table: {type: array, items: {type: object, additionalProperties: true}}
+                            in_progress: {type: boolean}
+                            last_band: {type: string}
+                            last_width: {type: string}
+                        scans:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              name: {type: string}
+                              radio: {type: string}
+                              spectrum_table: {type: array, items: {type: object, additionalProperties: true}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -8169,32 +8153,32 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/LegacyEnvelope'
-                  - properties:
-                      data:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: true
-                          properties:
-                            bssid: {type: string}
-                            essid: {type: string}
-                            band: {type: string, examples: [ng, na]}
-                            channel: {type: integer}
-                            bw: {type: integer, description: 'MHz'}
-                            security: {type: string}
-                            signal: {type: integer, description: 'dBm'}
-                            rssi: {type: integer}
-                            noise: {type: integer}
-                            ap_mac: {type: string, description: 'Your AP that heard it'}
-                            radio: {type: string}
-                            radio_name: {type: string}
-                            oui: {type: string}
-                            is_rogue: {type: boolean}
-                            is_ubnt: {type: boolean}
-                            is_adhoc: {type: boolean}
-                            last_seen: {type: integer}
+                type: object
+                properties:
+                  meta: {$ref: '#/components/schemas/LegacyMeta'}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        bssid: {$ref: '#/components/schemas/MacAddress'}
+                        essid: {type: string}
+                        band: {type: string, examples: [ng, na]}
+                        channel: {type: integer}
+                        bw: {type: integer, description: 'MHz'}
+                        security: {type: string}
+                        signal: {type: integer, description: 'dBm'}
+                        rssi: {type: integer}
+                        noise: {type: integer}
+                        ap_mac: {$ref: '#/components/schemas/MacAddress', description: 'Your AP that heard it'}
+                        radio: {type: string}
+                        radio_name: {type: string}
+                        oui: {type: string}
+                        is_rogue: {type: boolean}
+                        is_ubnt: {type: boolean}
+                        is_adhoc: {type: boolean}
+                        last_seen: {type: integer, minimum: 0}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -8257,6 +8241,7 @@ paths:
         required: true
         content:
           application/json:
+            example: [{"_id": "0123456789abcdef01234567", "enabled": false}]
             schema:
               type: array
               items:
@@ -8313,6 +8298,7 @@ paths:
         required: true
         content:
           application/json:
+            example: ["0123456789abcdef01234567"]
             schema: {type: array, items: {type: string}}
       responses:
         '200': {description: 'Deleted (empty body)'}
@@ -8502,6 +8488,7 @@ paths:
         required: true
         content:
           application/json:
+            example: ["0123456789abcdef01234567"]
             schema: {type: array, items: {type: string}}
       responses:
         '204': {description: 'Deleted (the only status seen in live writes)'}
@@ -8771,7 +8758,7 @@ paths:
                       properties:
                         application_id: {type: integer}
                         category_id: {type: integer}
-                        bytes: {type: integer}
+                        bytes: {type: integer, minimum: 0}
         '400': {$ref: '#/components/responses/LegacyBadRequest'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -8943,9 +8930,8 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - {$ref: '#/components/schemas/LegacyEnvelope'}
-                  - properties: {data: {type: array, items: {type: object, additionalProperties: true}}}
+                type: object
+                properties: {meta: {$ref: '#/components/schemas/LegacyMeta'}, data: {type: array, items: {type: object, additionalProperties: true}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -9520,8 +9506,8 @@ paths:
                 properties:
                   data: {type: array, items: {$ref: '#/components/schemas/SystemLogEntry'}}
                   page_number: {type: integer}
-                  total_element_count: {type: integer}
-                  total_page_count: {type: integer}
+                  total_element_count: {type: integer, minimum: 0}
+                  total_page_count: {type: integer, minimum: 0}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -9931,11 +9917,10 @@ components:
       content:
         application/json:
           schema:
-            allOf:
-              - {$ref: '#/components/schemas/LegacyEnvelope'}
-              - type: object
-                properties:
-                  data: {type: array, items: {type: object, additionalProperties: true}}
+            type: object
+            properties:
+              meta: {$ref: '#/components/schemas/LegacyMeta'}
+              data: {type: array, items: {type: object, additionalProperties: true}}
     # ---- Integration API errors
     BadRequest:
       description: Invalid parameter, filter expression or body
@@ -10073,7 +10058,7 @@ components:
       type: object
       properties:
         name: {type: string}
-        count: {type: integer}
+        count: {type: integer, minimum: 0}
     NetworkMemberGroup:
       type: object
       description: A named set of client MAC addresses used as a source or destination in policies.
@@ -10112,8 +10097,8 @@ components:
       properties:
         offset: {type: integer, examples: [0]}
         limit: {type: integer, examples: [25]}
-        count: {type: integer, description: 'Items in this page', examples: [4]}
-        totalCount: {type: integer, description: 'Items matching across all pages', examples: [4]}
+        count: {type: integer, minimum: 0, description: 'Items in this page', examples: [4]}
+        totalCount: {type: integer, minimum: 0, description: 'Items matching across all pages', examples: [4]}
         data: {type: array, items: {type: object, additionalProperties: true}}
 
     # ================================================================ Integration: sites
@@ -10312,16 +10297,16 @@ components:
         authorizedAt: {type: string, format: date-time}
         authorizationMethod: {type: string, examples: [VOUCHER]}
         expiresAt: {type: string, format: date-time}
-        dataUsageLimitMBytes: {type: integer}
+        dataUsageLimitMBytes: {type: integer, minimum: 0}
         rxRateLimitKbps: {type: integer}
         txRateLimitKbps: {type: integer}
         usage:
           type: object
           properties:
             durationSec: {type: integer}
-            rxBytes: {type: integer}
-            txBytes: {type: integer}
-            bytes: {type: integer}
+            rxBytes: {type: integer, minimum: 0}
+            txBytes: {type: integer, minimum: 0}
+            bytes: {type: integer, minimum: 0}
     ClientActionResponse:
       type: object
       properties:
@@ -10416,7 +10401,7 @@ components:
             type: object
             properties:
               resourceType: {type: string, enum: [CLIENT, DEVICE, STATIC_ROUTE, OSPF_ROUTE, NEXT_AI, WIFI, NAT_RULE, SD_WAN, WAN]}
-              referenceCount: {type: integer}
+              referenceCount: {type: integer, minimum: 0}
               references: {type: array, items: {type: object, properties: {referenceId: {type: string, format: uuid}}}}
 
     # ================================================================ Integration: Wi-Fi
@@ -10789,7 +10774,7 @@ components:
             authorizationMethod: {type: string, enum: [VOUCHER, API, OTHER]}
             expiresAt: {type: string, format: date-time, description: 'When access ends automatically'}
             voucherId: {type: string, format: uuid, description: 'Voucher the guest signed in with, if any'}
-            dataUsageLimitMBytes: {type: integer, examples: [1024]}
+            dataUsageLimitMBytes: {type: integer, minimum: 0, examples: [1024]}
             rxRateLimitKbps: {type: integer, description: 'Download limit', examples: [1000]}
             txRateLimitKbps: {type: integer, description: 'Upload limit', examples: [1000]}
             usage:
@@ -10797,9 +10782,9 @@ components:
               required: [durationSec, rxBytes, txBytes, bytes]
               properties:
                 durationSec: {type: integer}
-                rxBytes: {type: integer}
-                txBytes: {type: integer}
-                bytes: {type: integer}
+                rxBytes: {type: integer, minimum: 0}
+                txBytes: {type: integer, minimum: 0}
+                bytes: {type: integer, minimum: 0}
         guestDetails:
           type: object
           description: 'What the guest entered on the portal; absent when nothing was. Names and email only for admin API keys, and only when the site''s guest data consent allows.'
@@ -10817,7 +10802,7 @@ components:
       type: object
       required: [unauthorizedGuestDeviceCount]
       properties:
-        unauthorizedGuestDeviceCount: {type: integer, description: 'Guest devices whose access ended in this call', examples: [1]}
+        unauthorizedGuestDeviceCount: {type: integer, minimum: 0, description: 'Guest devices whose access ended in this call', examples: [1]}
 
     # ================================================================ Integration: switching
     LagMember:
@@ -13977,26 +13962,29 @@ components:
       type: object
       description: Every `/api/s/{site}` response uses this wrapper. Check `meta.rc` - errors can arrive with HTTP 200.
       properties:
-        meta:
-          type: object
-          properties:
-            rc: {type: string, enum: [ok, error]}
-            msg: {type: string, description: 'Error key when `rc` is `error`, for example `api.err.LoginRequired`, `api.err.NoSiteContext`, `api.err.InvalidObject`'}
+        meta: {$ref: '#/components/schemas/LegacyMeta'}
         data:
           type: array
+          description: Records returned by the call; empty on errors and on most writes
           items: {type: object, additionalProperties: true}
+    LegacyMeta:
+      type: object
+      description: Status block of the controller envelope. `rc` is the real outcome; the HTTP status can be 200 on error.
+      properties:
+        rc: {type: string, enum: [ok, error], description: 'Result code: `ok` on success, `error` on failure'}
+        msg: {type: string, description: 'Error key when `rc` is `error`, for example `api.err.LoginRequired`, `api.err.NoSiteContext`, `api.err.InvalidObject`'}
     LegacyHealth:
       type: object
       additionalProperties: true
       properties:
         subsystem: {type: string, enum: [wan, www, lan, wlan, vpn]}
         status: {type: string, enum: [ok, warning, error, unknown]}
-        num_adopted: {type: integer}
-        num_disconnected: {type: integer}
-        num_pending: {type: integer}
-        num_user: {type: integer, description: 'Clients on this subsystem'}
-        num_guest: {type: integer}
-        num_iot: {type: integer}
+        num_adopted: {type: integer, minimum: 0}
+        num_disconnected: {type: integer, minimum: 0}
+        num_pending: {type: integer, minimum: 0}
+        num_user: {type: integer, minimum: 0, description: 'Clients on this subsystem'}
+        num_guest: {type: integer, minimum: 0}
+        num_iot: {type: integer, minimum: 0}
         wan_ip: {type: string, examples: [203.0.113.10]}
         isp_name: {type: string}
         latency: {type: integer, description: 'ms (www subsystem)'}
@@ -14023,7 +14011,7 @@ components:
         key: {type: string, examples: [EVT_SW_Lost_Contact, EVT_WU_Connected]}
         msg: {type: string}
         subsystem: {type: string, examples: [lan, wlan]}
-        time: {type: integer, description: 'Unix epoch milliseconds'}
+        time: {type: integer, minimum: 0, description: 'Unix epoch milliseconds'}
         datetime: {type: string, format: date-time}
         archived: {type: boolean, description: 'Alarms only'}
     LegacyDeviceBasic:
@@ -14078,15 +14066,15 @@ components:
                   stp_state: {type: string, examples: [forwarding, blocking, disabled]}
                   stp_role: {type: string}
                   stp_pathcost: {type: integer}
-                  stp_state_change_count: {type: integer, description: 'A rising count means the port keeps re-converging'}
-                  link_down_count: {type: integer, description: 'A rising count means a flapping link'}
-                  rx_errors: {type: integer}
-                  tx_errors: {type: integer}
-                  rx_dropped: {type: integer}
-                  tx_dropped: {type: integer}
+                  stp_state_change_count: {type: integer, minimum: 0, description: 'A rising count means the port keeps re-converging'}
+                  link_down_count: {type: integer, minimum: 0, description: 'A rising count means a flapping link'}
+                  rx_errors: {type: integer, minimum: 0}
+                  tx_errors: {type: integer, minimum: 0}
+                  rx_dropped: {type: integer, minimum: 0}
+                  tx_dropped: {type: integer, minimum: 0}
                   satisfaction: {type: integer, description: '0-100'}
                   satisfaction_reason: {type: string}
-                  mac_table_count: {type: integer, description: 'MACs learnt on the port'}
+                  mac_table_count: {type: integer, minimum: 0, description: 'MACs learnt on the port'}
                   anomalies: {type: integer}
             port_overrides: {type: array, items: {$ref: '#/components/schemas/PortOverride'}, description: 'Saved port settings; the basis for a port change'}
             led_override: {type: string, enum: ['on', 'off', default]}
@@ -14117,65 +14105,65 @@ components:
       type: object
       additionalProperties: true
       properties:
-        _id: {type: string}
-        name: {type: string, examples: [LAN_IoT]}
-        purpose: {type: string, enum: [corporate, guest, wan, vlan-only, remote-user-vpn, site-vpn]}
-        vlan: {type: integer}
-        vlan_enabled: {type: boolean}
-        ip_subnet: {type: string, examples: [10.88.1.1/24]}
-        dhcpd_enabled: {type: boolean}
-        dhcpd_start: {type: string, examples: [10.88.1.101]}
-        dhcpd_stop: {type: string, examples: [10.88.1.254]}
-        dhcpd_leasetime: {type: integer}
-        igmp_snooping: {type: boolean}
-        mdns_enabled: {type: boolean}
-        firewall_zone_id: {type: string}
-        networkgroup: {type: string, examples: [LAN]}
-        enabled: {type: boolean}
-        domain_name: {type: string}
-        internet_access_enabled: {type: boolean}
-        network_isolation_enabled: {type: boolean}
-        setting_preference: {type: string, examples: [manual, auto]}
+        _id: {type: string, description: 'Network id (24-hex controller id)'}
+        name: {type: string, examples: [LAN_IoT], description: 'Network name, unique on the site'}
+        purpose: {type: string, enum: [corporate, guest, wan, vlan-only, remote-user-vpn, site-vpn], description: 'Network kind: `corporate` (a routed LAN), `guest`, `wan`, `vlan-only` (no gateway interface) or a VPN type'}
+        vlan: {type: integer, minimum: 1, maximum: 4094, description: 'VLAN id; unique on the site. Absent on the untagged default network'}
+        vlan_enabled: {type: boolean, description: 'Whether `vlan` is applied (false on the untagged default network)'}
+        ip_subnet: {type: string, examples: [10.88.1.1/24], description: 'Gateway address with prefix length, for example `192.0.2.1/24`'}
+        dhcpd_enabled: {type: boolean, description: 'DHCP server on this network'}
+        dhcpd_start: {type: string, examples: [10.88.1.101], description: 'First address the DHCP server hands out'}
+        dhcpd_stop: {type: string, examples: [10.88.1.254], description: 'Last address the DHCP server hands out'}
+        dhcpd_leasetime: {type: integer, minimum: 60, maximum: 31536000, description: 'DHCP lease time in seconds; the UI default is 86400'}
+        igmp_snooping: {type: boolean, description: 'IGMP snooping on the switches for this VLAN'}
+        mdns_enabled: {type: boolean, description: 'Multicast DNS reflection to and from this network'}
+        firewall_zone_id: {type: string, description: '`_id` of the firewall zone the network belongs to'}
+        networkgroup: {type: string, examples: [LAN], description: 'Interface group; `LAN` for local networks'}
+        enabled: {type: boolean, description: 'False pauses the network: the gateway stops routing and serving DHCP on it'}
+        domain_name: {type: string, description: 'DNS domain handed to DHCP clients'}
+        internet_access_enabled: {type: boolean, description: 'False blocks traffic from this network to the internet'}
+        network_isolation_enabled: {type: boolean, description: 'Blocks traffic from this network to the other local networks'}
+        setting_preference: {type: string, examples: [manual, auto], description: '`auto` lets the console choose the subnet and DHCP range; `manual` uses the values sent'}
         gateway_type: {type: string, examples: [default]}
         auto_scale_enabled: {type: boolean}
-        dhcpguard_enabled: {type: boolean}
-        dhcpd_conflict_checking: {type: boolean}
-        dhcpd_dns_enabled: {type: boolean}
-        dhcpd_dns_1: {type: string}
-        dhcpd_dns_2: {type: string}
-        dhcpd_dns_3: {type: string}
-        dhcpd_dns_4: {type: string}
-        dhcpd_gateway_enabled: {type: boolean}
+        dhcpguard_enabled: {type: boolean, description: 'Drop DHCP offers from servers other than `dhcpd_ip_1`..`3`'}
+        dhcpd_conflict_checking: {type: boolean, description: 'Probe an address before leasing it, to avoid handing out one already in use'}
+        dhcpd_dns_enabled: {type: boolean, description: 'Hand out `dhcpd_dns_1`..`4` instead of the gateway as DNS servers'}
+        dhcpd_dns_1: {type: string, description: 'DNS server 1 for DHCP clients (with `dhcpd_dns_enabled`)'}
+        dhcpd_dns_2: {type: string, description: 'DNS server 2 for DHCP clients'}
+        dhcpd_dns_3: {type: string, description: 'DNS server 3 for DHCP clients'}
+        dhcpd_dns_4: {type: string, description: 'DNS server 4 for DHCP clients'}
+        dhcpd_gateway_enabled: {type: boolean, description: 'Hand out a default gateway other than the network''s own address'}
         dhcpd_ip_1: {type: string, description: 'DHCP server address 1 (used with DHCP Guard)'}
-        dhcpd_ip_2: {type: string}
-        dhcpd_ip_3: {type: string}
-        dhcpd_ntp_enabled: {type: boolean}
-        dhcpd_boot_enabled: {type: boolean}
-        dhcpd_tftp_server: {type: string}
-        dhcpd_time_offset_enabled: {type: boolean}
-        dhcpd_unifi_controller: {type: string}
-        dhcpd_wins_enabled: {type: boolean}
-        dhcpd_wins_1: {type: string}
-        dhcpd_wins_2: {type: string}
-        dhcpd_wpad_url: {type: string}
-        dhcp_relay_enabled: {type: boolean}
-        dhcp_relay_servers: {type: array, items: {type: string}}
+        dhcpd_ip_2: {type: string, description: 'DHCP server address 2 (used with DHCP Guard)'}
+        dhcpd_ip_3: {type: string, description: 'DHCP server address 3 (used with DHCP Guard)'}
+        dhcpd_ntp_enabled: {type: boolean, description: 'Hand out NTP servers (DHCP option 42)'}
+        dhcpd_boot_enabled: {type: boolean, description: 'Network boot: hand out `dhcpd_tftp_server` and a boot file'}
+        dhcpd_tftp_server: {type: string, description: 'TFTP server for network boot (DHCP option 66)'}
+        dhcpd_time_offset_enabled: {type: boolean, description: 'Hand out a time offset (DHCP option 2)'}
+        dhcpd_unifi_controller: {type: string, description: 'Controller address handed out for device adoption (DHCP option 43)'}
+        dhcpd_wins_enabled: {type: boolean, description: 'Hand out WINS servers'}
+        dhcpd_wins_1: {type: string, description: 'WINS server 1'}
+        dhcpd_wins_2: {type: string, description: 'WINS server 2'}
+        dhcpd_wpad_url: {type: string, description: 'Proxy auto-config URL (DHCP option 252)'}
+        dhcp_relay_enabled: {type: boolean, description: 'Relay DHCP to `dhcp_relay_servers` instead of serving it on the gateway'}
+        dhcp_relay_servers: {type: array, items: {type: string}, description: 'DHCP servers to relay to'}
         nat_outbound_ip_addresses: {type: array, items: {}}
-        ip_aliases: {type: array, items: {type: string}}
-        ipv6_aliases: {type: array, items: {type: string}}
+        ip_aliases: {type: array, items: {type: string}, description: 'Extra IPv4 addresses (with prefix) on the gateway interface'}
+        ipv6_aliases: {type: array, items: {type: string}, description: 'Extra IPv6 addresses (with prefix) on the gateway interface'}
         lte_lan_enabled: {type: boolean}
-        ipv6_interface_type: {type: string, examples: [pd, none]}
+        ipv6_interface_type: {type: string, examples: [pd, none], description: 'IPv6 on this network: `pd` (prefix delegation from a WAN), `static` or `none`'}
         ipv6_setting_preference: {type: string, examples: [auto]}
-        ipv6_client_address_assignment: {type: string, examples: [slaac]}
-        ipv6_pd_interface: {type: string, examples: [wan]}
+        ipv6_client_address_assignment: {type: string, examples: [slaac], description: 'How clients get IPv6 addresses, for example `slaac`'}
+        ipv6_pd_interface: {type: string, examples: [wan], description: 'WAN whose delegated prefix this network uses (with `ipv6_interface_type: pd`)'}
         ipv6_pd_prefixid: {type: string}
         ipv6_pd_auto_prefixid_enabled: {type: boolean}
-        ipv6_pd_start: {type: string, examples: ['::2']}
-        ipv6_pd_stop: {type: string, examples: ['::7d1']}
-        ipv6_ra_enabled: {type: boolean}
-        ipv6_ra_priority: {type: string, examples: [high]}
-        dhcpdv6_dns_auto: {type: boolean}
-        dhcpdv6_allow_slaac: {type: boolean}
+        ipv6_pd_start: {type: string, examples: ['::2'], description: 'First address of the DHCPv6 range, as a suffix of the delegated prefix'}
+        ipv6_pd_stop: {type: string, examples: ['::7d1'], description: 'Last address of the DHCPv6 range, as a suffix of the delegated prefix'}
+        ipv6_ra_enabled: {type: boolean, description: 'Send router advertisements on this network'}
+        ipv6_ra_priority: {type: string, examples: [high], description: 'Router advertisement preference: `high`, `medium` or `low`'}
+        dhcpdv6_dns_auto: {type: boolean, description: 'Hand out the gateway as IPv6 DNS server (false: use `dhcpdv6_dns_1`..`4`)'}
+        dhcpdv6_allow_slaac: {type: boolean, description: 'Let clients use SLAAC alongside DHCPv6'}
         site_id: {type: string, description: 'Returned on reads; not sent on create'}
     FirewallGroup:
       type: object
@@ -14267,13 +14255,13 @@ components:
         vlan: {type: integer}
         oui: {type: string, description: 'Manufacturer from the MAC prefix'}
         status: {type: string, examples: [online, offline]}
-        last_uplink_mac: {type: string}
+        last_uplink_mac: {$ref: '#/components/schemas/MacAddress'}
         last_uplink_name: {type: string}
         signal: {type: integer, description: 'dBm (wireless only)', examples: [-58]}
         satisfaction: {type: integer, minimum: 0, maximum: 100}
         uptime: {type: integer, description: 'seconds'}
-        tx_bytes: {type: integer}
-        rx_bytes: {type: integer}
+        tx_bytes: {type: integer, minimum: 0}
+        rx_bytes: {type: integer, minimum: 0}
     WifiConnectivityQuery:
       type: object
       description: All filter arrays are optional; empty means "any". Timestamps are Unix epoch milliseconds.
@@ -14317,7 +14305,7 @@ components:
         band: {$ref: '#/components/schemas/WifiRadioBand'}
         channel: {type: integer}
         channel_width: {type: integer, description: 'MHz'}
-        device_mac: {type: string}
+        device_mac: {$ref: '#/components/schemas/MacAddress'}
         device_model: {type: string, examples: [U7PG2]}
         device_name: {type: string}
         device_tags: {type: array, items: {type: string}, description: 'Device tag IDs'}
@@ -14328,13 +14316,13 @@ components:
       type: object
       properties:
         id: {type: string, format: uuid}
-        time: {type: integer, description: 'Epoch ms'}
+        time: {type: integer, minimum: 0, description: 'Epoch ms'}
         type: {$ref: '#/components/schemas/WifiConnectivityEventType'}
         client:
           type: object
           description: '`hostname`, `ip`, `name` and `fingerprint` are missing for clients the console has not identified.'
           properties:
-            mac: {type: string}
+            mac: {$ref: '#/components/schemas/MacAddress'}
             name: {type: string}
             hostname: {type: string}
             ip: {type: string}
@@ -14348,8 +14336,8 @@ components:
         data: {type: array, items: {$ref: '#/components/schemas/WifiConnectivityEvent'}}
         has_next: {type: boolean}
         last_event_cursor: {type: integer, description: 'Pass as `lastEventCursor` to fetch the next page'}
-        total_element_count: {type: integer}
-        total_page_count: {type: integer}
+        total_element_count: {type: integer, minimum: 0}
+        total_page_count: {type: integer, minimum: 0}
     SettingRadioAi:
       type: object
       description: '*Channel AI Optimization* (Scheduled Operations). Setting group `radio_ai`.'
@@ -14435,9 +14423,9 @@ components:
       required: [key]
       additionalProperties: true
       properties:
-        key: {type: string, enum: [global_switch]}
-        _id: {type: string}
-        site_id: {type: string}
+        key: {type: string, enum: [global_switch], description: 'Setting group key; always `global_switch`'}
+        _id: {type: string, description: 'Setting record id'}
+        site_id: {type: string, description: 'Site the setting belongs to'}
         auto_stp_edge_detection_enabled: {type: boolean, description: 'The Auto STP Edge switch'}
         poe_staging_delay_msec: {type: integer, description: 'Power Port Sequencing delay between PoE ports, ms (the UI shows seconds)', examples: [200]}
         link_debounce: {type: integer, description: 'Link Debounce delay, ms', examples: [300]}
@@ -14450,15 +14438,15 @@ components:
             `getGlobalSwitchSettingDefaults`, so the default is not known. Values 1 and 18 were saved from the UI; the
             maximum is not known.
           examples: [1]
-        stp_version: {type: string, examples: [rstp]}
-        flowctrl_enabled: {type: boolean}
-        jumboframe_enabled: {type: boolean}
+        stp_version: {type: string, examples: [rstp], description: 'Spanning tree protocol version, for example `rstp`'}
+        flowctrl_enabled: {type: boolean, description: '802.3x flow control on every switch'}
+        jumboframe_enabled: {type: boolean, description: 'Jumbo frames on every switch'}
         forward_unknown_mcast_router_ports: {type: boolean}
         flood_known_protocols: {type: boolean}
-        dhcp_snoop: {type: boolean}
-        dot1x_portctrl_enabled: {type: boolean}
+        dhcp_snoop: {type: boolean, description: 'DHCP snooping on every switch'}
+        dot1x_portctrl_enabled: {type: boolean, description: '802.1X port control on the switches, using `radiusprofile_id`'}
         dot1x_fallback_networkconf_id: {type: string, description: 'Network `_id` for 802.1X fallback'}
-        radiusprofile_id: {type: string}
+        radiusprofile_id: {type: string, description: 'RADIUS profile for 802.1X'}
         switch_exclusions: {type: array, items: {$ref: '#/components/schemas/MacAddress'}, description: 'Switches these settings do not apply to'}
         acl_device_isolation: {type: array, items: {type: object, additionalProperties: true}}
         acl_l3_isolation: {type: array, items: {type: object, additionalProperties: true}}
@@ -14490,7 +14478,7 @@ components:
     WifiConnectionGroup:
       type: object
       properties:
-        start_time: {type: integer, description: 'Newest attempt in the group (epoch ms)'}
+        start_time: {type: integer, minimum: 0, description: 'Newest attempt in the group (epoch ms)'}
         failure_stage: {type: string, enum: [SUCCESS, ASSOCIATION, AUTHENTICATION, DHCP, DNS], description: 'Seen so far: `SUCCESS`, `DHCP`, `DNS`; the others are inferred from the `attempts` ratios'}
         latency_avg: {type: integer}
         ap_macs: {type: array, items: {$ref: '#/components/schemas/MacAddress'}}
@@ -14511,7 +14499,7 @@ components:
             type: object
             properties:
               ap_mac: {$ref: '#/components/schemas/MacAddress'}
-              start_time: {type: integer, description: 'Epoch ms'}
+              start_time: {type: integer, minimum: 0, description: 'Epoch ms'}
               latency: {type: integer}
               failure_reason: {type: string, examples: [SUCCESS, DHCP_TIMEOUT, DNS_TIMEOUT, DNS_RESPONSE_NOT_SEEN]}
     WifiRadioStats:
@@ -14519,7 +14507,7 @@ components:
       properties:
         device_mac: {$ref: '#/components/schemas/MacAddress'}
         radio_name: {type: string, examples: [wifi0, wifi1]}
-        bytes: {type: number, description: 'Total traffic in the window (sent as a float)'}
+        bytes: {type: number, minimum: 0, description: 'Total traffic in the window (sent as a float)'}
         client_signal_avg: {type: number, description: 'dBm'}
         utilization_avg: {type: number, description: 'Channel utilisation, percent'}
         interference_avg: {type: number, description: 'Percent'}
@@ -14627,7 +14615,7 @@ components:
       description: A console (UniFi OS) backup stored on the console.
       properties:
         id: {type: string, format: uuid}
-        time: {type: integer, description: 'Created at, Unix epoch milliseconds'}
+        time: {type: integer, minimum: 0, description: 'Created at, Unix epoch milliseconds'}
         frequency: {type: string, description: 'Schedule that produced it', examples: [WEEKLY]}
         size: {type: integer, description: 'Archive size in bytes'}
         metadata:
@@ -14647,7 +14635,7 @@ components:
             mac: {type: string, description: 'Console MAC, upper case without separators'}
             owner_id: {type: string, format: uuid, description: 'Console owner account'}
             timezone: {type: string, examples: [Europe/London]}
-            created_at: {type: integer, description: 'Same as `time`'}
+            created_at: {type: integer, minimum: 0, description: 'Same as `time`'}
             frequency: {type: string, description: 'Same as the top-level `frequency`'}
 
     # ================================================================ Controller: traffic, alerts, firewall UI view
@@ -14697,8 +14685,8 @@ components:
         has_next: {type: boolean}
         or_more: {type: boolean, description: 'True when `total_element_count` is a lower bound'}
         page_number: {type: integer}
-        total_element_count: {type: integer}
-        total_page_count: {type: integer}
+        total_element_count: {type: integer, minimum: 0}
+        total_page_count: {type: integer, minimum: 0}
     TrafficFlowFilterData:
       type: object
       properties:
@@ -14734,8 +14722,8 @@ components:
               category: {type: integer, description: 'DPI category ID'}
               bytes_received: {type: integer}
               bytes_transmitted: {type: integer}
-              total_bytes: {type: integer}
-              client_count: {type: integer}
+              total_bytes: {type: integer, minimum: 0}
+              client_count: {type: integer, minimum: 0}
         client_usage_by_app:
           type: array
           items:
@@ -14744,7 +14732,7 @@ components:
               client:
                 type: object
                 properties:
-                  mac: {type: string}
+                  mac: {$ref: '#/components/schemas/MacAddress'}
                   name: {type: string}
                   oui: {type: string}
                   is_wired: {type: boolean}
@@ -14758,24 +14746,24 @@ components:
                     category: {type: integer}
                     bytes_received: {type: integer}
                     bytes_transmitted: {type: integer}
-                    total_bytes: {type: integer}
+                    total_bytes: {type: integer, minimum: 0}
                     activity_seconds: {type: integer}
     AppTrafficRateInterval:
       type: object
       properties:
-        timestamp: {type: integer, description: 'Epoch ms'}
+        timestamp: {type: integer, minimum: 0, description: 'Epoch ms'}
         interval_seconds: {type: integer}
-        rx_byte-r: {type: integer, description: 'Average receive rate (bytes/s)'}
-        tx_byte-r: {type: integer, description: 'Average transmit rate (bytes/s)'}
-        total_bytes: {type: integer}
+        rx_byte-r: {type: integer, minimum: 0, description: 'Average receive rate (bytes/s)'}
+        tx_byte-r: {type: integer, minimum: 0, description: 'Average transmit rate (bytes/s)'}
+        total_bytes: {type: integer, minimum: 0}
         top_app:
           type: object
           properties:
             application: {type: integer}
             category: {type: integer}
-            rx_byte-r: {type: integer}
-            tx_byte-r: {type: integer}
-            total_bytes: {type: integer}
+            rx_byte-r: {type: integer, minimum: 0}
+            tx_byte-r: {type: integer, minimum: 0}
+            total_bytes: {type: integer, minimum: 0}
     Dashboard:
       type: object
       description: One key per dashboard widget; each is free-form and present only when the widget applies.
@@ -14784,8 +14772,8 @@ components:
         dashboard_meta:
           type: object
           properties:
-            start_timestamp: {type: integer}
-            end_timestamp: {type: integer}
+            start_timestamp: {type: integer, minimum: 0}
+            end_timestamp: {type: integer, minimum: 0}
             layout: {type: string}
             widgets: {type: array, items: {type: string}}
         system_status: {type: object, additionalProperties: true, description: 'Gateway IP, uptime and WAN groups'}
@@ -14919,7 +14907,7 @@ components:
           items:
             type: object
             properties:
-              timestamp: {type: integer, description: 'Bucket start (epoch ms)'}
+              timestamp: {type: integer, minimum: 0, description: 'Bucket start (epoch ms)'}
               duration: {type: integer, description: 'Bucket length in ms (shorter for the last, partial bucket)'}
               avgCpuUtilizationPct: {type: number, description: '`systemBySiteByDevice`'}
               avgMemoryUtilizationPct: {type: number, description: '`systemBySiteByDevice`'}
@@ -14929,8 +14917,8 @@ components:
                   type: object
                   properties:
                     portIdx: {type: integer}
-                    rxBytes: {type: number}
-                    txBytes: {type: number}
+                    rxBytes: {type: number, minimum: 0}
+                    txBytes: {type: number, minimum: 0}
                     rxPackets: {type: number}
                     txPackets: {type: number}
                     rxBcastPackets: {type: number}
@@ -14954,8 +14942,8 @@ components:
                     mostCommonIspName: {type: string}
                     mostCommonIspAsn: {type: integer}
                     uptimeS: {type: number, description: 'Seconds the WAN was up in the bucket'}
-                    rxBytes: {type: number}
-                    txBytes: {type: number}
+                    rxBytes: {type: number, minimum: 0}
+                    txBytes: {type: number, minimum: 0}
                     rxErrorPackets: {type: number}
                     txErrorPackets: {type: number}
                     rxDroppedPackets: {type: number}
@@ -14979,8 +14967,8 @@ components:
       required: [external_id, timestamp, type]
       properties:
         external_id: {type: string, format: uuid}
-        timestamp: {type: integer, description: 'Epoch ms'}
-        end_timestamp: {type: integer, description: 'Epoch ms; when a device state such as offline ended'}
+        timestamp: {type: integer, minimum: 0, description: 'Epoch ms'}
+        end_timestamp: {type: integer, minimum: 0, description: 'Epoch ms; when a device state such as offline ended'}
         type:
           type: string
           description: 'Values seen so far; others are likely.'
@@ -15064,60 +15052,60 @@ components:
         a profile that has no native network and blocks all tagged networks.
       additionalProperties: true
       properties:
-        _id: {type: string}
-        site_id: {type: string}
-        name: {type: string}
-        op_mode: {type: string, examples: [switch]}
-        setting_preference: {type: string, enum: [auto, manual]}
+        _id: {type: string, description: 'Port profile id; ports refer to it as `portconf_id`'}
+        site_id: {type: string, description: 'Site the profile belongs to (returned on reads)'}
+        name: {type: string, description: 'Port or profile name shown in the UI'}
+        op_mode: {type: string, examples: [switch], description: 'Port operating mode; `switch` in every saved profile'}
+        setting_preference: {type: string, enum: [auto, manual], description: '`auto` in every profile saved from the UI; what it changes on a profile is not verified'}
         forward: {type: string, examples: [native, all, customize, disabled], description: 'Worked out by the console from `tagged_vlan_mgmt` (see `updatePortProfile`)'}
-        native_networkconf_id: {type: string}
+        native_networkconf_id: {type: string, description: 'Untagged (native) network `_id` from `listNetworksLegacy`'}
         excluded_networkconf_ids: {type: array, items: {type: string}, description: 'With `tagged_vlan_mgmt: custom`, the networks **not** tagged'}
         tagged_vlan_mgmt: {type: string, enum: [auto, block_all, custom], description: '`auto` tags every network, `block_all` none, `custom` all but `excluded_networkconf_ids`'}
-        voice_networkconf_id: {type: string}
-        poe_mode: {type: string, examples: [auto, 'off']}
-        autoneg: {type: boolean}
-        flow_control_enabled: {type: boolean}
+        voice_networkconf_id: {type: string, description: 'Network advertised to IP phones over LLDP-MED as the voice VLAN'}
+        poe_mode: {type: string, examples: [auto, 'off'], description: 'PoE output: `auto` (802.3af/at/bt negotiation), `off`, `pasv24` (passive 24 V) or `passthrough`'}
+        autoneg: {type: boolean, description: 'Negotiate speed and duplex; false uses `speed` and `full_duplex`'}
+        flow_control_enabled: {type: boolean, description: '802.3x flow control (pause frames)'}
         eee_enabled: {type: boolean, description: 'Energy-Efficient Ethernet'}
-        isolation: {type: boolean}
-        link_debounce_auto: {type: boolean}
-        port_keepalive_enabled: {type: boolean}
-        precision_time_protocol_enabled: {type: boolean}
-        egress_rate_limit_kbps_enabled: {type: boolean}
-        egress_rate_limit_kbps: {type: integer}
-        port_security_enabled: {type: boolean}
-        port_security_mac_address: {type: array, items: {$ref: '#/components/schemas/MacAddress'}}
-        lldpmed_enabled: {type: boolean}
-        lldpmed_notify_enabled: {type: boolean}
-        dot1x_ctrl: {type: string, examples: [force_authorized]}
-        dot1x_idle_timeout: {type: integer}
-        multicast_router_mode: {type: string, examples: [NONE]}
-        multicast_router_networkconf_ids: {type: array, items: {type: string}}
+        isolation: {type: boolean, description: 'Port isolation: the port can reach uplinks but not other isolated ports'}
+        link_debounce_auto: {type: boolean, description: 'Let the switch choose the link debounce time (see `link_debounce`)'}
+        port_keepalive_enabled: {type: boolean, description: 'Keep the link up when the attached device stops sending traffic (UI text, not verified)'}
+        precision_time_protocol_enabled: {type: boolean, description: 'PTP (IEEE 1588) on the port'}
+        egress_rate_limit_kbps_enabled: {type: boolean, description: 'Limit traffic sent out of the port to `egress_rate_limit_kbps`'}
+        egress_rate_limit_kbps: {type: integer, minimum: 0, description: 'Egress rate limit in kbit/s'}
+        port_security_enabled: {type: boolean, description: 'Only `port_security_mac_address` may use the port'}
+        port_security_mac_address: {type: array, items: {$ref: '#/components/schemas/MacAddress'}, description: 'MAC addresses allowed with `port_security_enabled`'}
+        lldpmed_enabled: {type: boolean, description: 'Send LLDP-MED (used by IP phones to learn the voice VLAN and PoE needs)'}
+        lldpmed_notify_enabled: {type: boolean, description: 'Send LLDP-MED topology change notifications'}
+        dot1x_ctrl: {type: string, examples: [force_authorized], description: '802.1X port control: `force_authorized` (no 802.1X), `auto`, `mac_based` or `multi_host`'}
+        dot1x_idle_timeout: {type: integer, minimum: 0, description: 'Seconds before an idle 802.1X session is cleared'}
+        multicast_router_mode: {type: string, examples: [NONE], description: 'Multicast router port mode for IGMP snooping; `NONE` when not set'}
+        multicast_router_networkconf_ids: {type: array, items: {type: string}, description: 'Networks on which the port is a multicast router port'}
         qos_profile:
           type: object
           properties:
             qos_profile_mode: {type: string, examples: [custom]}
             qos_policies: {type: array, items: {type: object, additionalProperties: true}}
-        stormctrl_type: {type: string, examples: [level, rate]}
-        stormctrl_bcast_enabled: {type: boolean}
-        stormctrl_bcast_level: {type: integer}
-        stormctrl_mcast_enabled: {type: boolean}
-        stormctrl_mcast_level: {type: integer}
-        stormctrl_ucast_enabled: {type: boolean}
-        stormctrl_ucast_level: {type: integer}
-        stp_port_mode: {type: boolean}
-        stp_edge_state: {type: string, enum: [auto, enabled, disabled]}
-        stp_bpdu_guard_enabled: {type: boolean}
-        stp_uplink: {type: boolean}
+        stormctrl_type: {type: string, examples: [level, rate], description: '`rate` uses the `_rate` fields; `level` uses the `_level` fields'}
+        stormctrl_bcast_enabled: {type: boolean, description: 'Broadcast storm control'}
+        stormctrl_bcast_level: {type: integer, minimum: 0, maximum: 100, description: 'Broadcast threshold as a percentage of link capacity (with `stormctrl_type: level`; unit inferred from the UI, not verified)'}
+        stormctrl_mcast_enabled: {type: boolean, description: 'Multicast storm control'}
+        stormctrl_mcast_level: {type: integer, minimum: 0, maximum: 100, description: 'Multicast threshold as a percentage of link capacity (with `stormctrl_type: level`; unit inferred from the UI, not verified)'}
+        stormctrl_ucast_enabled: {type: boolean, description: 'Unknown-unicast storm control'}
+        stormctrl_ucast_level: {type: integer, minimum: 0, maximum: 100, description: 'Unknown-unicast threshold as a percentage of link capacity (with `stormctrl_type: level`; unit inferred from the UI, not verified)'}
+        stp_port_mode: {type: boolean, description: 'STP enabled on the port. **Topology-affecting.**'}
+        stp_edge_state: {type: string, enum: [auto, enabled, disabled], description: 'Edge (PortFast) port'}
+        stp_bpdu_guard_enabled: {type: boolean, description: 'Shut the port if it receives a BPDU (another switch plugged in)'}
+        stp_uplink: {type: boolean, description: 'Marks the port as an STP uplink (meaning inferred from the name, not verified)'}
         external_id: {type: string, readOnly: true}
         speed: {type: integer, description: 'Mbps, sent when `autoneg` is false', examples: [100]}
-        full_duplex: {type: boolean}
-        link_debounce: {type: integer}
-        stormctrl_bcast_rate: {type: integer}
-        stormctrl_mcast_rate: {type: integer}
-        stormctrl_ucast_rate: {type: integer}
-        dot1x_identity_scope: {type: string, examples: [all]}
-        dot1x_identity_ulp_user_ids: {type: array, items: {type: string}}
-        dot1x_identity_ulp_user_group_ids: {type: array, items: {type: string}}
+        full_duplex: {type: boolean, description: 'Full duplex when `autoneg` is false'}
+        link_debounce: {type: integer, minimum: 0, description: 'Link debounce time when `link_debounce_auto` is false (unit not verified)'}
+        stormctrl_bcast_rate: {type: integer, minimum: 0, description: 'Broadcast threshold in packets per second (with `stormctrl_type: rate`)'}
+        stormctrl_mcast_rate: {type: integer, minimum: 0, description: 'Multicast threshold in packets per second (with `stormctrl_type: rate`)'}
+        stormctrl_ucast_rate: {type: integer, minimum: 0, description: 'Unknown-unicast threshold in packets per second (with `stormctrl_type: rate`)'}
+        dot1x_identity_scope: {type: string, examples: [all], description: 'Which identities may authenticate with 802.1X; `all` in every saved profile'}
+        dot1x_identity_ulp_user_ids: {type: array, items: {type: string}, description: 'UniFi Identity users allowed to authenticate (meaning inferred, not verified)'}
+        dot1x_identity_ulp_user_group_ids: {type: array, items: {type: string}, description: 'UniFi Identity user groups allowed to authenticate (meaning inferred, not verified)'}
     RadioTableWrite:
       type: object
       description: |
@@ -15147,9 +15135,9 @@ components:
         (`listPortProfiles`) supplying the rest. Rebuilding the array must keep `portconf_id` entries as they are.
       required: [port_idx]
       properties:
-        port_idx: {type: integer}
-        name: {type: string}
-        setting_preference: {type: string, enum: [auto, manual]}
+        port_idx: {type: integer, minimum: 1, description: 'Port number on the switch, starting at 1'}
+        name: {type: string, description: 'Port or profile name shown in the UI'}
+        setting_preference: {type: string, enum: [auto, manual], description: '`auto` = settings come from a port profile (`portconf_id`); `manual` = the settings in this object'}
         portconf_id: {type: string, description: 'Port profile `_id` from `listPortProfiles`. When set, the profile supplies the port settings.'}
         forward:
           type: string
@@ -15159,65 +15147,65 @@ components:
         trusted_port_mac: {type: string, description: 'Empty when captured; purpose not verified'}
         native_networkconf_id: {type: string, description: 'Untagged network (`_id` from `listNetworksLegacy` / `networkconf`). Empty when disabled. **Changing it moves the device to another VLAN.**'}
         excluded_networkconf_ids: {type: array, items: {type: string}, description: 'Tagged networks blocked on this port (with `forward` = `customize`)'}
-        tagged_vlan_mgmt: {type: string, enum: [auto, block_all, custom]}
-        voice_networkconf_id: {type: string}
-        poe_mode: {type: string, examples: [auto, 'off', pasv24, passthrough]}
-        autoneg: {type: boolean}
+        tagged_vlan_mgmt: {type: string, enum: [auto, block_all, custom], description: '`auto` tags every network, `block_all` none, `custom` all but `excluded_networkconf_ids`'}
+        voice_networkconf_id: {type: string, description: 'Network advertised to IP phones over LLDP-MED as the voice VLAN'}
+        poe_mode: {type: string, examples: [auto, 'off', pasv24, passthrough], description: 'PoE output: `auto` (802.3af/at/bt negotiation), `off`, `pasv24` (passive 24 V) or `passthrough`'}
+        autoneg: {type: boolean, description: 'Negotiate speed and duplex; false uses `speed` and `full_duplex`'}
         speed: {type: integer, description: 'Mbps, when `autoneg` is false'}
-        full_duplex: {type: boolean}
-        flow_control_enabled: {type: boolean}
-        isolation: {type: boolean}
-        link_debounce_auto: {type: boolean}
-        port_keepalive_enabled: {type: boolean}
-        egress_rate_limit_kbps_enabled: {type: boolean}
-        egress_rate_limit_kbps: {type: integer}
-        port_security_enabled: {type: boolean}
-        port_security_mac_address: {type: array, items: {$ref: '#/components/schemas/MacAddress'}}
-        lldpmed_enabled: {type: boolean}
-        dot1x_ctrl: {type: string, examples: [force_authorized, auto, mac_based, multi_host]}
-        dot1x_idle_timeout: {type: integer}
-        multicast_router_mode: {type: string, examples: [NONE]}
-        multicast_router_networkconf_ids: {type: array, items: {type: string}}
-        sd_wan_underlay_port: {type: boolean}
+        full_duplex: {type: boolean, description: 'Full duplex when `autoneg` is false'}
+        flow_control_enabled: {type: boolean, description: '802.3x flow control (pause frames)'}
+        isolation: {type: boolean, description: 'Port isolation: the port can reach uplinks but not other isolated ports'}
+        link_debounce_auto: {type: boolean, description: 'Let the switch choose the link debounce time (see `link_debounce`)'}
+        port_keepalive_enabled: {type: boolean, description: 'Keep the link up when the attached device stops sending traffic (UI text, not verified)'}
+        egress_rate_limit_kbps_enabled: {type: boolean, description: 'Limit traffic sent out of the port to `egress_rate_limit_kbps`'}
+        egress_rate_limit_kbps: {type: integer, minimum: 0, description: 'Egress rate limit in kbit/s'}
+        port_security_enabled: {type: boolean, description: 'Only `port_security_mac_address` may use the port'}
+        port_security_mac_address: {type: array, items: {$ref: '#/components/schemas/MacAddress'}, description: 'MAC addresses allowed with `port_security_enabled`'}
+        lldpmed_enabled: {type: boolean, description: 'Send LLDP-MED (used by IP phones to learn the voice VLAN and PoE needs)'}
+        dot1x_ctrl: {type: string, examples: [force_authorized, auto, mac_based, multi_host], description: '802.1X port control: `force_authorized` (no 802.1X), `auto`, `mac_based` or `multi_host`'}
+        dot1x_idle_timeout: {type: integer, minimum: 0, description: 'Seconds before an idle 802.1X session is cleared'}
+        multicast_router_mode: {type: string, examples: [NONE], description: 'Multicast router port mode for IGMP snooping; `NONE` when not set'}
+        multicast_router_networkconf_ids: {type: array, items: {type: string}, description: 'Networks on which the port is a multicast router port'}
+        sd_wan_underlay_port: {type: boolean, description: 'Port is an SD-WAN underlay (meaning inferred from the name, not verified)'}
         stormctrl_type: {type: string, examples: [rate, level], description: '`rate` uses the `_rate` fields; `level` uses the `_level` fields'}
-        stormctrl_bcast_enabled: {type: boolean}
+        stormctrl_bcast_enabled: {type: boolean, description: 'Broadcast storm control'}
         stormctrl_bcast_rate: {type: integer, description: 'Packets per second'}
         stormctrl_bcast_level: {type: integer, description: 'Percentage of link capacity (with `stormctrl_type: level`; unit inferred from the UI, not verified)'}
-        stormctrl_mcast_enabled: {type: boolean}
-        stormctrl_mcast_rate: {type: integer}
-        stormctrl_mcast_level: {type: integer}
-        stormctrl_ucast_enabled: {type: boolean}
-        stormctrl_ucast_rate: {type: integer}
-        stormctrl_ucast_level: {type: integer}
+        stormctrl_mcast_enabled: {type: boolean, description: 'Multicast storm control'}
+        stormctrl_mcast_rate: {type: integer, minimum: 0, description: 'Multicast threshold in packets per second (with `stormctrl_type: rate`)'}
+        stormctrl_mcast_level: {type: integer, minimum: 0, maximum: 100, description: 'Multicast threshold as a percentage of link capacity (with `stormctrl_type: level`; unit inferred from the UI, not verified)'}
+        stormctrl_ucast_enabled: {type: boolean, description: 'Unknown-unicast storm control'}
+        stormctrl_ucast_rate: {type: integer, minimum: 0, description: 'Unknown-unicast threshold in packets per second (with `stormctrl_type: rate`)'}
+        stormctrl_ucast_level: {type: integer, minimum: 0, maximum: 100, description: 'Unknown-unicast threshold as a percentage of link capacity (with `stormctrl_type: level`; unit inferred from the UI, not verified)'}
         stp_port_mode: {type: boolean, description: 'STP enabled on the port. **Topology-affecting.**'}
         stp_edge_state: {type: string, enum: [auto, enabled, disabled], description: 'Edge (PortFast) port'}
         stp_bpdu_guard_enabled: {type: boolean, description: 'Shut the port if it receives a BPDU (another switch plugged in)'}
-        stp_uplink: {type: boolean}
+        stp_uplink: {type: boolean, description: 'Marks the port as an STP uplink (meaning inferred from the name, not verified)'}
     FirewallStateTimeouts:
       type: object
       description: Gateway connection-tracking timeouts (seconds).
       properties:
-        timeout_setting_preference: {type: string, enum: [auto, manual]}
-        tcp_established_timeout: {type: integer}
-        tcp_close_timeout: {type: integer}
-        tcp_close_wait_timeout: {type: integer}
-        tcp_fin_wait_timeout: {type: integer}
-        tcp_last_ack_timeout: {type: integer}
-        tcp_syn_recv_timeout: {type: integer}
-        tcp_syn_sent_timeout: {type: integer}
-        tcp_time_wait_timeout: {type: integer}
-        udp_stream_timeout: {type: integer}
-        udp_other_timeout: {type: integer}
-        icmp_timeout: {type: integer}
-        other_timeout: {type: integer}
+        timeout_setting_preference: {type: string, enum: [auto, manual], description: '`auto` uses the gateway defaults; `manual` the values below'}
+        tcp_established_timeout: {type: integer, minimum: 1, description: 'Seconds before an idle established TCP connection is dropped from connection tracking'}
+        tcp_close_timeout: {type: integer, minimum: 1, description: 'Seconds before an idle TCP connection in CLOSE is dropped from connection tracking'}
+        tcp_close_wait_timeout: {type: integer, minimum: 1, description: 'Seconds before an idle TCP connection in CLOSE_WAIT is dropped from connection tracking'}
+        tcp_fin_wait_timeout: {type: integer, minimum: 1, description: 'Seconds before an idle TCP connection in FIN_WAIT is dropped from connection tracking'}
+        tcp_last_ack_timeout: {type: integer, minimum: 1, description: 'Seconds before an idle TCP connection in LAST_ACK is dropped from connection tracking'}
+        tcp_syn_recv_timeout: {type: integer, minimum: 1, description: 'Seconds before an idle TCP connection in SYN_RECV is dropped from connection tracking'}
+        tcp_syn_sent_timeout: {type: integer, minimum: 1, description: 'Seconds before an idle TCP connection in SYN_SENT is dropped from connection tracking'}
+        tcp_time_wait_timeout: {type: integer, minimum: 1, description: 'Seconds before an idle TCP connection in TIME_WAIT is dropped from connection tracking'}
+        udp_stream_timeout: {type: integer, minimum: 1, description: 'Seconds before an idle UDP flow that has seen traffic both ways is dropped from connection tracking'}
+        udp_other_timeout: {type: integer, minimum: 1, description: 'Seconds before an idle one-way UDP flow is dropped from connection tracking'}
+        icmp_timeout: {type: integer, minimum: 1, description: 'Seconds before an idle ICMP flow is dropped from connection tracking'}
+        other_timeout: {type: integer, minimum: 1, description: 'Seconds before an idle flow of any other protocol is dropped from connection tracking'}
         unbind_wan_monitors: {type: boolean}
         dns_verification:
           type: object
           properties:
-            setting_preference: {type: string, enum: [auto, manual]}
-            domain: {type: string}
-            primary_dns_server: {type: string}
-            secondary_dns_server: {type: string}
+            setting_preference: {type: string, enum: [auto, manual], description: '`auto` uses the default DNS check; `manual` the domain and servers below'}
+            domain: {type: string, description: 'Domain resolved to check that DNS works'}
+            primary_dns_server: {type: string, description: 'First server queried for `domain`'}
+            secondary_dns_server: {type: string, description: 'Second server queried for `domain`'}
     SystemLogEntry:
       type: object
       description: |
@@ -15225,7 +15213,7 @@ components:
         `parameters.NAME.name`. `target` names the parameter the entry is about (for example `CLIENT`, `WAN_ID`, `DEVICE`).
       properties:
         id: {type: string, description: 'UUID for `system-log/all` entries, 24-hex for critical entries. Pass to `getSystemLogEntryCef`.', examples: [7c1e5f2b-3d8a-4e6c-9f1b-2d0a4e3f5a6b, 0123456789abcdef01234567]}
-        timestamp: {type: integer, description: 'Epoch ms'}
+        timestamp: {type: integer, minimum: 0, description: 'Epoch ms'}
         type: {type: string, examples: [CLIENT_CONNECTION, ISP, DEVICE_CONNECTION, SWITCH_ISSUE]}
         key: {type: string, description: 'Template key (event plus version suffix)', examples: [ISP_HIGH_LATENCY_2]}
         event: {type: string, description: 'One of the `SystemLogQuery.events` values', examples: [ISP_HIGH_LATENCY]}
@@ -15304,31 +15292,31 @@ components:
       description: Controller (UI) view of a zone-based firewall policy. Field names differ from the Integration API.
       properties:
         _id: {type: string, description: 'UUID for custom policies. System-defined policies (`predefined: true`) have a composite id: source zone UUID, destination zone UUID and `index` run together. `getControllerFirewallPolicy` returns 404 for those.', examples: [7c1e5f2b-3d8a-4e6c-9f1b-2d0a4e3f5a6b, 7c1e5f2b-3d8a-4e6c-9f1b-2d0a4e3f5a6b0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d2147483647]}
-        name: {type: string}
-        description: {type: string}
-        enabled: {type: boolean}
+        name: {type: string, description: 'Policy name'}
+        description: {type: string, description: 'Free-text description'}
+        enabled: {type: boolean, description: 'False keeps the policy but stops it matching'}
         index: {type: integer, description: 'Evaluation order within the zone pair. System policies use 30000 and up; the default block is 2147483647.'}
-        action: {type: string, examples: [ALLOW, BLOCK, REJECT]}
+        action: {type: string, examples: [ALLOW, BLOCK, REJECT], description: 'What happens to matching traffic: `ALLOW`, `BLOCK` (drop) or `REJECT` (refuse with a reply)'}
         predefined: {type: boolean, description: 'System-defined policy'}
-        origin_type: {type: [string, 'null'], examples: [custom_firewall_rule]}
+        origin_type: {type: [string, 'null'], examples: [custom_firewall_rule], description: 'Where the policy came from, for example `custom_firewall_rule`; null for policies made in the zone UI'}
         origin_id: {type: string}
-        ip_version: {type: string, examples: [BOTH, IPV4, IPV6]}
-        protocol: {type: string, examples: [all, tcp, udp, tcp_udp, icmp, icmpv6, igmp]}
-        match_opposite_protocol: {type: boolean}
-        icmp_typename: {type: string}
-        icmp_v6_typename: {type: string}
-        connection_state_type: {type: string, examples: [ALL, RESPOND_ONLY, CUSTOM]}
-        connection_states: {type: array, items: {type: string}}
+        ip_version: {type: string, examples: [BOTH, IPV4, IPV6], description: '`IPV4`, `IPV6` or `BOTH`'}
+        protocol: {type: string, examples: [all, tcp, udp, tcp_udp, icmp, icmpv6, igmp], description: 'IP protocol matched, for example `all`, `tcp`, `udp`, `tcp_udp` or `icmp`'}
+        match_opposite_protocol: {type: boolean, description: 'Invert `protocol`: match every protocol except it'}
+        icmp_typename: {type: string, description: 'ICMP type matched when `protocol` is `icmp`'}
+        icmp_v6_typename: {type: string, description: 'ICMPv6 type matched when `protocol` is `icmpv6`'}
+        connection_state_type: {type: string, examples: [ALL, RESPOND_ONLY, CUSTOM], description: '`ALL`, `RESPOND_ONLY` (return traffic only) or `CUSTOM` (the states in `connection_states`)'}
+        connection_states: {type: array, items: {type: string}, description: 'Connection states matched with `CUSTOM`, for example `NEW`, `ESTABLISHED`, `RELATED`, `INVALID`'}
         create_allow_respond: {type: boolean, description: 'Auto-allow return traffic'}
         match_ip_sec: {type: boolean, description: 'Whether IPsec matching applies; `match_ip_sec_type` says which way'}
         match_ip_sec_type: {type: string, enum: [MATCH_IP_SEC, MATCH_NON_IP_SEC], description: 'Match only IPsec traffic, or only traffic that is not IPsec. The UI sent `match_ip_sec: true` with `MATCH_NON_IP_SEC`; the defaults endpoint returns `false` with `MATCH_IP_SEC`.'}
-        logging: {type: boolean}
-        report_flow: {type: boolean}
+        logging: {type: boolean, description: 'Log matches to syslog'}
+        report_flow: {type: boolean, description: 'Report matching flows to the traffic log (meaning inferred from the name, not verified)'}
         schedule: {type: object, additionalProperties: true, properties: {mode: {type: string, examples: [ALWAYS]}}}
         hits: {type: integer, description: 'Match counter reported by the gateway; 0 suggests an unused policy', readOnly: true}
         last_hit: {type: [integer, 'null'], description: 'Timestamp of the last match; null if never matched', readOnly: true}
-        source: {$ref: '#/components/schemas/FirewallPolicyUiEndpoint'}
-        destination: {$ref: '#/components/schemas/FirewallPolicyUiEndpoint'}
+        source: {$ref: '#/components/schemas/FirewallPolicyUiEndpoint', description: 'Where the traffic comes from'}
+        destination: {$ref: '#/components/schemas/FirewallPolicyUiEndpoint', description: 'Where the traffic goes'}
     DeviceModel:
       type: object
       description: 'A UniFi model as the Network application catalogues it (`listDeviceModels`, and `host_meta` in `getNetworkAppInfo`).'
@@ -15349,22 +15337,22 @@ components:
     FirewallPolicyUiEndpoint:
       type: object
       properties:
-        zone_id: {type: string}
+        zone_id: {type: string, description: 'Firewall zone `_id`'}
         matching_target: {type: string, description: '`USER_IDENTITY` matches users and groups from the identity directory (see `listIdentityUsersGroups`).', examples: [ANY, NETWORK, IP, CLIENT, IID, USER_IDENTITY]}
-        matching_target_type: {type: string}
-        network_ids: {type: array, items: {type: string}}
+        matching_target_type: {type: string, description: '`SPECIFIC` in every capture; other values not seen'}
+        network_ids: {type: array, items: {type: string}, description: 'Networks matched when `matching_target` is `NETWORK`'}
         ulp_user_ids: {type: array, items: {type: string, format: uuid}, description: 'Identity users matched when `matching_target` is `USER_IDENTITY`'}
         ulp_user_group_ids: {type: array, items: {type: string}, description: 'Identity user groups matched when `matching_target` is `USER_IDENTITY`'}
-        ips: {type: array, items: {type: string}}
-        client_macs: {type: array, items: {type: string}}
-        iid: {type: string}
-        match_mac: {type: boolean}
-        match_opposite_networks: {type: boolean}
-        match_opposite_ips: {type: boolean}
-        match_opposite_iid: {type: boolean}
-        port_matching_type: {type: string, examples: [ANY, SPECIFIC]}
-        port: {type: string}
-        match_opposite_ports: {type: boolean}
+        ips: {type: array, items: {type: string}, description: 'Addresses, ranges or subnets matched when `matching_target` is `IP`'}
+        client_macs: {type: array, items: {type: string}, description: 'Client MACs matched when `matching_target` is `CLIENT`'}
+        iid: {type: string, description: 'IPv6 interface id matched when `matching_target` is `IID`, for example `::10`'}
+        match_mac: {type: boolean, description: 'Match clients by MAC address'}
+        match_opposite_networks: {type: boolean, description: 'Invert `network_ids`: match every network except them'}
+        match_opposite_ips: {type: boolean, description: 'Invert `ips`: match every address except them'}
+        match_opposite_iid: {type: boolean, description: 'Invert `iid`: match every IPv6 interface id except it'}
+        port_matching_type: {type: string, examples: [ANY, SPECIFIC], description: '`ANY` port or `SPECIFIC` (the value of `port`)'}
+        port: {type: string, description: 'Port, list or range matched with `port_matching_type: SPECIFIC`, for example `443` or `8000-8100`'}
+        match_opposite_ports: {type: boolean, description: 'Invert `port`: match every port except it'}
     SslInspectionSettingDefaults:
       type: object
       properties:
@@ -15557,7 +15545,7 @@ components:
             type: object
             properties:
               satisfaction: {type: integer, minimum: 0, maximum: 100}
-              timestamp: {type: integer, description: 'Epoch ms'}
+              timestamp: {type: integer, minimum: 0, description: 'Epoch ms'}
       example:
         historical_scores:
           - {satisfaction: 100, timestamp: 1794021000000}
@@ -15665,46 +15653,46 @@ components:
         listed). `x_passphrase` and `x_iapp_key` are secrets and are redacted by this server.
       additionalProperties: true
       properties:
-        _id: {type: string}
-        site_id: {type: string}
+        _id: {type: string, description: 'SSID id'}
+        site_id: {type: string, description: 'Site the SSID belongs to (returned on reads)'}
         external_id: {type: string, description: 'The Integration API WiFi broadcast id'}
         legacy_id: {type: string}
         short_id: {type: integer}
-        name: {type: string}
-        enabled: {type: boolean}
-        is_guest: {type: boolean}
-        hide_ssid: {type: boolean}
-        security: {type: string, examples: [open, wpapsk]}
-        wpa_mode: {type: string, examples: [wpa2]}
-        wpa_enc: {type: string, examples: [ccmp]}
-        wpa3_support: {type: boolean}
-        wpa3_transition: {type: boolean}
-        pmf_mode: {type: string, examples: [optional]}
+        name: {type: string, description: 'The SSID (network name) broadcast to clients'}
+        enabled: {type: boolean, description: 'False stops every AP broadcasting the SSID'}
+        is_guest: {type: boolean, description: 'Guest network: clients get the guest policies (portal, restricted access)'}
+        hide_ssid: {type: boolean, description: 'Do not broadcast the SSID in beacons'}
+        security: {type: string, examples: [open, wpapsk], description: 'Security type: `open`, `wpapsk` (WPA personal), `wpaeap` (WPA enterprise) and others'}
+        wpa_mode: {type: string, examples: [wpa2], description: 'WPA version with `wpapsk`/`wpaeap`, for example `wpa2`'}
+        wpa_enc: {type: string, examples: [ccmp], description: 'WPA cipher; `ccmp` is AES'}
+        wpa3_support: {type: boolean, description: 'WPA3 enabled'}
+        wpa3_transition: {type: boolean, description: 'WPA2/WPA3 transition mode: WPA2-only clients can still join'}
+        pmf_mode: {type: string, examples: [optional], description: 'Protected Management Frames (802.11w): `disabled`, `optional` or `required`'}
         x_passphrase: {type: string, description: 'Secret; redacted'}
         x_iapp_key: {type: string, description: 'Secret; redacted'}
         networkconf_id: {type: string, description: 'The network (`networkconf` `_id`) clients join'}
         usergroup_id: {type: string, description: 'Bandwidth profile (`listBandwidthProfiles` `_id`)'}
         radiusprofile_id: {type: string, description: '`listRadiusProfilesLegacy` `_id`'}
-        ap_group_mode: {type: string, examples: [all]}
-        ap_group_ids: {type: array, items: {type: string}}
-        wlan_band: {type: string, examples: [5g]}
-        wlan_bands: {type: array, items: {type: string, examples: [2g, 5g, 6g]}}
-        l2_isolation: {type: boolean}
-        mac_filter_enabled: {type: boolean}
-        mac_filter_policy: {type: string, examples: [allow]}
-        mac_filter_list: {type: array, items: {type: string}}
-        fast_roaming_enabled: {type: boolean}
-        bss_transition: {type: boolean}
-        mlo_enabled: {type: boolean}
-        minrate_ng_enabled: {type: boolean}
-        minrate_ng_data_rate_kbps: {type: integer}
-        minrate_na_enabled: {type: boolean}
-        minrate_na_data_rate_kbps: {type: integer}
-        dtim_mode: {type: string, examples: [default]}
-        schedule_enabled: {type: boolean}
-        schedule_with_duration: {type: array, items: {type: object, additionalProperties: true}}
-        private_preshared_keys_enabled: {type: boolean}
-        private_preshared_keys: {type: array, items: {type: object, additionalProperties: true}}
+        ap_group_mode: {type: string, examples: [all], description: '`all` broadcasts on every AP; otherwise only on the APs in `ap_group_ids`'}
+        ap_group_ids: {type: array, items: {type: string}, description: 'AP groups that broadcast the SSID'}
+        wlan_band: {type: string, examples: [5g], description: 'Single band, for older payloads; see `wlan_bands`'}
+        wlan_bands: {type: array, items: {type: string, examples: [2g, 5g, 6g]}, description: 'Radio bands the SSID is broadcast on: `2g`, `5g`, `6g`'}
+        l2_isolation: {type: boolean, description: 'Client device isolation: clients on this SSID cannot reach each other'}
+        mac_filter_enabled: {type: boolean, description: 'Apply `mac_filter_list` with `mac_filter_policy`'}
+        mac_filter_policy: {type: string, examples: [allow], description: '`allow` admits only listed MACs; `deny` blocks them'}
+        mac_filter_list: {type: array, items: {type: string}, description: 'MAC addresses for the MAC filter'}
+        fast_roaming_enabled: {type: boolean, description: '802.11r fast BSS transition'}
+        bss_transition: {type: boolean, description: '802.11v BSS transition management: APs may steer clients to a better AP'}
+        mlo_enabled: {type: boolean, description: 'Wi-Fi 7 multi-link operation'}
+        minrate_ng_enabled: {type: boolean, description: 'Enforce a minimum data rate on 2.4 GHz'}
+        minrate_ng_data_rate_kbps: {type: integer, minimum: 0, description: 'Minimum 2.4 GHz data rate in kbit/s (with `minrate_ng_enabled`)'}
+        minrate_na_enabled: {type: boolean, description: 'Enforce a minimum data rate on 5 GHz'}
+        minrate_na_data_rate_kbps: {type: integer, minimum: 0, description: 'Minimum 5 GHz data rate in kbit/s (with `minrate_na_enabled`)'}
+        dtim_mode: {type: string, examples: [default], description: '`default` uses the console''s DTIM periods; `custom` sets them per band'}
+        schedule_enabled: {type: boolean, description: 'Broadcast only during `schedule_with_duration`'}
+        schedule_with_duration: {type: array, items: {type: object, additionalProperties: true}, description: 'Time windows in which the SSID is broadcast (with `schedule_enabled`)'}
+        private_preshared_keys_enabled: {type: boolean, description: 'Private pre-shared keys: several passphrases, each tied to a network'}
+        private_preshared_keys: {type: array, items: {type: object, additionalProperties: true}, description: 'The private pre-shared keys; passphrases are redacted by this server'}
     BandwidthProfile:
       type: object
       description: 'A bandwidth profile (`usergroup`). Captured 2026-12-05: only the built-in default exists.'
@@ -15786,9 +15774,9 @@ components:
         firmware_last_changed: {type: integer, description: Epoch seconds}
         last_firmware_update_query: {type: integer, description: Epoch seconds}
         last_firmware_update_query_status: {type: string, examples: [ok]}
-        unsupported_device_count: {type: integer}
-        eol_device_count: {type: integer}
-        lts_device_count: {type: integer}
+        unsupported_device_count: {type: integer, minimum: 0}
+        eol_device_count: {type: integer, minimum: 0}
+        lts_device_count: {type: integer, minimum: 0}
         controller_low_disk_space: {type: boolean}
         request_analytics_approvement: {type: boolean}
         lte_subscription_past_due_for: {type: array, items: {}}
@@ -15807,7 +15795,7 @@ components:
             type: object
             properties:
               _id: {type: string, description: 'Destination zone id'}
-              policy_count: {type: integer, description: 'Policies from the source zone to this destination zone'}
+              policy_count: {type: integer, minimum: 0, description: 'Policies from the source zone to this destination zone'}
               action: {type: ['string', 'null'], description: '`null` in every cell captured; non-null values not seen'}
     SyslogSettings:
       type: object
@@ -15848,8 +15836,8 @@ components:
         updated: {type: string, format: date-time}
         tags: {type: object, additionalProperties: {type: string}}
         _links: {type: object, additionalProperties: true, description: '`self`, `data` (the download) and `upload` links on fw-update.ui.com'}
-        cachedAt: {type: integer, description: Epoch milliseconds}
-        timestamp: {type: integer, description: Epoch milliseconds}
+        cachedAt: {type: integer, minimum: 0, description: Epoch milliseconds}
+        timestamp: {type: integer, minimum: 0, description: Epoch milliseconds}
     AlarmManifest:
       type: object
       description: |
@@ -15906,14 +15894,14 @@ components:
         `date_start`, `date_end`, `repeat_on_days`, `time_all_day` and the time range when not all day. Times are 24-hour
         `HH:MM`, dates `YYYY-MM-DD`.
       properties:
-        mode: {type: string, enum: [ALWAYS, EVERY_DAY, EVERY_WEEK, ONE_TIME_ONLY, CUSTOM]}
-        time_range_start: {type: string, examples: ['18:00']}
-        time_range_end: {type: string, examples: ['07:00']}
-        time_all_day: {type: boolean}
-        repeat_on_days: {type: array, items: {type: string, enum: [mon, tue, wed, thu, fri, sat, sun]}}
-        date: {type: string, format: date}
-        date_start: {type: string, format: date}
-        date_end: {type: string, format: date}
+        mode: {type: string, enum: [ALWAYS, EVERY_DAY, EVERY_WEEK, ONE_TIME_ONLY, CUSTOM], description: 'When the object applies; see the schema description for the fields each mode uses'}
+        time_range_start: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', examples: ['18:00'], description: 'Start time, 24-hour `HH:MM`'}
+        time_range_end: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', examples: ['07:00'], description: 'End time, 24-hour `HH:MM`. An end at or before the start would cross midnight; whether the console accepts that is unverified'}
+        time_all_day: {type: boolean, description: 'Applies all day; the time range is then left out'}
+        repeat_on_days: {type: array, items: {type: string, enum: [mon, tue, wed, thu, fri, sat, sun]}, description: 'Days of the week the schedule repeats on'}
+        date: {type: string, format: date, description: 'Day of a `ONE_TIME_ONLY` schedule'}
+        date_start: {type: string, format: date, description: 'First day of a `CUSTOM` schedule'}
+        date_end: {type: string, format: date, description: 'Last day of a `CUSTOM` schedule'}
     TrafficMatcher:
       type: object
       description: 'An app, domain, IP address or region matcher in a traffic policy object.'
@@ -15935,8 +15923,8 @@ components:
       additionalProperties: true
       properties:
         id: {type: string, description: 'Absent on create'}
-        name: {type: string}
-        enabled: {type: boolean}
+        name: {type: string, description: 'Object name'}
+        enabled: {type: boolean, description: 'False keeps the object but stops it applying'}
         target_type: {type: string, description: 'Captured values: `NETWORKS` and `CLIENTS`. An object with another type can be renamed or switched on and off by `unifi_console_traffic_object`, which leaves its targets untouched.', examples: [NETWORKS, CLIENTS]}
         targets:
           type: array
@@ -15944,7 +15932,7 @@ components:
             type: object
             properties:
               type: {type: string, description: '`NETWORK_ID` with `NETWORKS`, `MAC` with `CLIENTS`', examples: [NETWORK_ID, MAC]}
-              value: {type: string}
+              value: {type: string, description: 'Network `_id` or client MAC, by `type`'}
         qos:
           type: object
           properties:
@@ -15999,10 +15987,10 @@ components:
       properties:
         _id: {type: string, description: 'Absent on create'}
         index: {type: integer, description: 'Absent on create'}
-        name: {type: string}
-        enabled: {type: boolean}
+        name: {type: string, description: 'Rule name'}
+        enabled: {type: boolean, description: 'False keeps the rule but stops it applying'}
         wan_or_vpn_network: {type: string, description: 'The WAN or VPN network the rule applies to'}
-        objective: {type: string, enum: [LIMIT, PRIORITIZE]}
+        objective: {type: string, enum: [LIMIT, PRIORITIZE], description: '`PRIORITIZE` the matched traffic or `LIMIT` its bandwidth'}
         download_limit_kbps: {type: integer, maximum: 10000000, description: 'kbit/s; `LIMIT` only'}
         upload_limit_kbps: {type: integer, maximum: 10000000, description: 'kbit/s; `LIMIT` only'}
         download_burst: {type: string, enum: ['OFF', SHORT, LONG], description: 'The UI: short bursts improve user experience, long bursts improve speed-test results (UI text, not verified live)'}
@@ -16012,15 +16000,15 @@ components:
           type: object
           additionalProperties: true
           properties:
-            matching_target: {type: string, examples: [CLIENT]}
-            client_macs: {type: array, items: {type: string}}
+            matching_target: {type: string, examples: [CLIENT], description: 'What the source matches; only `CLIENT` captured'}
+            client_macs: {type: array, items: {type: string}, description: 'Client MACs the rule applies to'}
         destination:
           type: object
           additionalProperties: true
           properties:
             matching_target: {type: string, examples: [APP]}
             port_matching_type: {type: string, examples: [ANY]}
-            app_ids: {type: array, items: {type: integer}}
+            app_ids: {type: array, items: {type: integer}, description: 'DPI application ids (see `listDpiApplications`)'}
     FirewallAppBlock:
       type: object
       description: |
@@ -16094,10 +16082,10 @@ components:
         _id: {type: string, readOnly: true}
         site_id: {type: string, readOnly: true}
         external_id: {type: string, readOnly: true}
-        name: {type: string}
-        enabled: {type: boolean}
-        type: {type: string, enum: [static-route]}
-        static-route_type: {type: string, enum: [nexthop-route, interface-route, blackhole]}
+        name: {type: string, description: 'Route name'}
+        enabled: {type: boolean, description: 'False keeps the route but removes it from the gateway'}
+        type: {type: string, enum: [static-route], description: 'Record type; always `static-route`'}
+        static-route_type: {type: string, enum: [nexthop-route, interface-route, blackhole], description: '`nexthop-route` (via `static-route_nexthop`), `interface-route` (out of `static-route_interface`) or `blackhole` (drop)'}
         static-route_network: {type: string, description: 'Destination subnet in CIDR form', examples: [198.51.100.0/24]}
         static-route_nexthop: {type: string, description: 'Next-hop address, with `nexthop-route`', examples: [192.0.2.20]}
         static-route_interface: {type: string, description: 'Network `_id` (WAN or VPN) the route leaves through, with `interface-route`'}
@@ -16121,7 +16109,7 @@ components:
       properties:
         _id: {type: string}
         description: {type: string, description: 'The route''s name in the UI'}
-        enabled: {type: boolean}
+        enabled: {type: boolean, description: 'False keeps the route but stops it applying'}
         network_id: {type: string, description: 'WAN or VPN client network `_id` the traffic leaves through'}
         next_hop: {type: string, description: 'Empty in every capture. With a local network as the interface the UI requires an address in that network''s subnet (UI text, not verified live)'}
         kill_switch_enabled: {type: boolean, description: 'Drop matching traffic while `network_id` is down instead of using the normal route. The UI: stops the selected devices reaching the internet while the interface or VPN is unavailable'}
@@ -16134,13 +16122,13 @@ components:
             properties:
               type: {type: string, enum: [ALL_CLIENTS, NETWORK, CLIENT]}
               network_id: {type: string, description: 'With `NETWORK`'}
-              client_mac: {type: string, description: 'With `CLIENT`', examples: ['00:11:22:33:44:55']}
+              client_mac: {$ref: '#/components/schemas/MacAddress', description: 'With `CLIENT`', examples: ['00:11:22:33:44:55']}
         domains:
           type: array
           items:
             type: object
             properties:
-              domain: {type: string, examples: [example.com]}
+              domain: {type: string, examples: [example.com], description: 'Domain whose traffic is routed'}
               ports: {type: array, items: {type: integer}}
               port_ranges: {type: array, items: {type: object, additionalProperties: true}}
         regions: {type: array, items: {type: string, description: 'Two-letter country code', examples: [GB]}}
@@ -16158,8 +16146,8 @@ components:
           items:
             type: object
             properties:
-              ip_start: {type: string}
-              ip_stop: {type: string}
+              ip_start: {type: string, description: 'First address of the range'}
+              ip_stop: {type: string, description: 'Last address of the range'}
               ip_version: {type: string, enum: [v4, v6]}
     WlanDefaults:
       type: object
@@ -16232,9 +16220,9 @@ components:
           type: object
           additionalProperties: true
           properties:
-            current_client_count: {type: integer}
-            peak_client_count: {type: integer}
-            current_access_point_count: {type: integer}
+            current_client_count: {type: integer, minimum: 0}
+            peak_client_count: {type: integer, minimum: 0}
+            current_access_point_count: {type: integer, minimum: 0}
             current_satisfaction: {type: integer, minimum: 0, maximum: 100}
             uptime_percentage: {type: number, description: 'WAN only'}
             peak_usage: {type: object, additionalProperties: true, description: 'WAN only'}
@@ -16254,7 +16242,7 @@ components:
         page: {type: integer, description: 'Current page, starting at 1'}
         num: {type: integer, description: 'Items on this page'}
         total: {type: integer, description: 'Items across all pages'}
-        update_time: {type: integer}
+        update_time: {type: integer, minimum: 0}
         show_source: {type: boolean}
     ConsoleRoleWrite:
       type: object
@@ -16282,7 +16270,7 @@ components:
         system_name: {type: string}
         create_time: {type: string, format: date-time}
         updated_time: {type: string, format: date-time}
-        user_count: {type: integer}
+        user_count: {type: integer, minimum: 0}
         resources: {$ref: '#/components/schemas/IdentityResources'}
     IdentityResources:
       type: object
@@ -16349,15 +16337,15 @@ components:
         user_status: {type: string, examples: [ACTIVE, DEACTIVATED]}
         source_name: {type: string, description: 'Where the user came from', examples: [UI, Identity]}
         email_status: {type: string, examples: [VERIFIED, UNVERIFIED]}
-        deactivated_time: {type: integer, description: 'Epoch seconds; present on deactivated users'}
+        deactivated_time: {type: integer, minimum: 0, description: 'Epoch seconds; present on deactivated users'}
         nfc_display_id: {type: string, description: 'Printed NFC card id. The card credential (`nfc_token`) is redacted.'}
         groups: {type: array, items: {$ref: '#/components/schemas/ConsoleUserGroup'}}
         resources: {$ref: '#/components/schemas/IdentityResources'}
         only_local_account: {type: boolean, description: 'True for a local account with no UI (cloud) login - best for integrations'}
         only_ui_account: {type: boolean}
-        create_time: {type: integer}
-        login_time: {type: integer, description: 'Last login (epoch seconds)'}
-        last_activity_time: {type: integer}
+        create_time: {type: integer, minimum: 0}
+        login_time: {type: integer, minimum: 0, description: 'Last login (epoch seconds)'}
+        last_activity_time: {type: integer, minimum: 0}
         roles: {type: array, items: {$ref: '#/components/schemas/ConsoleRole'}}
         permissions:
           type: object
