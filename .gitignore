@@ -9,8 +9,8 @@ probe_out/
 
 # Browser captures contain session cookies: never commit
 *.har
-# The folder har-files/ needs to be disabled for Claude to read DO NOT COMMIT ANYTHING WHILE THIS FOLDER IS COMMENTED OUT
-har-files/ 
+# Local HAR captures live here; keep the folder out of git as well as the files
+har-files/
 
 # Never commit local state, captures or logs
 *.log
@@ -18,7 +18,10 @@ har-files/
 journal/
 .env*
 !.env.example
-.vscode/
+# Shared editor settings are tracked; the rest of .vscode/ is personal
+.vscode/*
+!.vscode/settings.json
+.remember/
 *.jsonl
 
 # Local Claude Code state stays out; project skills are tracked (sync_public.py still keeps .claude/ off the public repo)

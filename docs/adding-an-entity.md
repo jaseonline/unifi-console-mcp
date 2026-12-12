@@ -4,7 +4,7 @@ The pattern used for every tool in this repo.
 
 ## 1. Capture
 
-In the console UI, open the browser developer tools (Network tab, "Preserve log"), make the change you want to support(create, edit, delete, enable/disable), and save a **HAR** file. **Never commit it**: it contains session cookies and tokens. Extract the relevant requests with `scripts/har_extract.py`, then scrub secrets (some settings objects hold API keys) before sharing any excerpt.
+In the console UI, open the browser developer tools (Network tab, "Preserve log"), make the change you want to support(create, edit, delete, enable/disable), and save a **HAR** file. **Never commit it**: it contains session cookies and tokens. Extract the relevant requests with `scripts/har/har_extract.py`, then scrub secrets (some settings objects hold API keys) before sharing any excerpt.
 
 Note for each request: method, path, request body, status code and response body. Also test the edges: delete (which may be a POST to a batch route), partial bodies, and what the console drops or defaults.
 
@@ -22,7 +22,7 @@ Write unit tests against an in-memory fake console that rejects bodies the real 
 
 ## 5. Live check
 
-Copy a script from `scripts/*_live_check.py`. It should create a throwaway `zz-` object that is never switched on, change it, replay the rollback, delete it, and confirm nothing else changed. Run it without `--run` first. Record what the console actually stored, and add anything surprising to [verified behaviours](verified-behaviours.md).
+Copy a script from `scripts/live/*_live_check.py`. It should create a throwaway `zz-` object that is never switched on, change it, replay the rollback, delete it, and confirm nothing else changed. Run it without `--run` first. Record what the console actually stored, and add anything surprising to [verified behaviours](verified-behaviours.md).
 
 ## 6. Documentation
 

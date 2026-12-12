@@ -15,6 +15,22 @@ The console uses a self-signed certificate. Prefer pinning it to turning verific
 openssl s_client -connect 192.168.1.2:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
 ```
 
+```powershell
+$hostAddr = '192.168.1.2'
+$port     = 443
+
+$tcp = [System.Net.Sockets.TcpClient]::new($hostAddr, $port)
+$ssl = [System.Net.Security.SslStream]::new($tcp.GetStream(), $false, { $true })
+try {
+    $ssl.AuthenticateAsClient($hostAddr)
+    $hash = $ssl.RemoteCertificate.GetCertHashString([System.Security.Cryptography.HashAlgorithmName]::SHA256)
+    ($hash -split '(..)' -ne '') -join ':'
+}
+finally {
+    $ssl.Dispose(); $tcp.Dispose()
+}
+```
+
 Set `UNIFI_CONSOLE_CERT_SHA256` to the fingerprint without colons.
 
 ## 3. Set the environment
@@ -38,4 +54,4 @@ Entity keys: `port_forward`, `network_list`, `client`, `static_dns`, `client_gro
 
 ## 6. Running the live checks (optional)
 
-`scripts/*_live_check.py` prove a tool on a real console using throwaway objects. Run one without `--run` first: it prints its plan and touches nothing. Scripts that need a real client take its MAC address as an argument or from an environment variable named in the script; use a harmless device.
+`scripts/live/*_live_check.py` prove a tool on a real console using throwaway objects. Run one without `--run` first: it prints its plan and touches nothing. Scripts that need a real client take its MAC address as an argument or from an environment variable named in the script; use a harmless device.

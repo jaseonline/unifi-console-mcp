@@ -267,12 +267,12 @@ gh release create "v$v" "dist\unifi-console-mcp-$v.mcpb" --title "v$v" --notes "
 
 ## Scripts
 
-Everything in `scripts/` is run by hand from the repository root; tests never touch a real console. Most write scripts show their plan and change nothing unless you add `--run`.
+Everything in `scripts/` is run by hand from the repository root; tests never touch a real console. The scripts are grouped by what they can do: `read/`, `live/`, `writes/` and `har/`, matching the headings below. Most write scripts show their plan and change nothing unless you add `--run`.
 
 > [!IMPORTANT]
 > These scripts talk to a **real console**, and several change it. The live checks were written for one specific network and name its devices and ports. Read a script before running it against yours.
 
-**Read-only checks** (change nothing):
+**Read-only checks**, in `scripts/read/` (change nothing):
 
 | Script | What it does |
 | --- | --- |
@@ -284,16 +284,16 @@ Everything in `scripts/` is run by hand from the repository root; tests never to
 | `gateway_config_live_check.py` | Runs `gateway_config` on the newest support file (`--refresh` builds a new one, about 90 s) |
 | `write_gate_live_check.py` | Proves the write gates refuse what they should, without applying anything |
 
-**Live write checks** (`*_live_check.py` for app blocks, client groups, clients, devices, DoH, Dynamic DNS, firewall policies, network lists, networks, port forwards, QoS rules, static DNS, switch ports, traffic objects, the WAN and Wi-Fi). Each proves one write tool end to end, mostly on throwaway objects prefixed `zz-` that it removes afterwards; the docstring at the top says exactly what it touches. Run without `--run` first to see the plan:
+**Live write checks**, in `scripts/live/` (`*_live_check.py` for app blocks, client groups, clients, devices, DoH, Dynamic DNS, firewall policies, network lists, networks, port forwards, QoS rules, static DNS, switch ports, traffic objects, the WAN and Wi-Fi). Each proves one write tool end to end, mostly on throwaway objects prefixed `zz-` that it removes afterwards; the docstring at the top says exactly what it touches. Run without `--run` first to see the plan:
 
 ```powershell
-uv run scripts/port_forward_live_check.py          # prints the plan, touches nothing
-uv run scripts/port_forward_live_check.py --run    # performs it
+uv run scripts/live/port_forward_live_check.py          # prints the plan, touches nothing
+uv run scripts/live/port_forward_live_check.py --run    # performs it
 ```
 
 `gap_closure_live_check.py` covers a batch of smaller settings the same way.
 
-**Writes and recovery:**
+**Writes and recovery**, in `scripts/writes/`:
 
 | Script | What it does |
 | --- | --- |
@@ -302,7 +302,7 @@ uv run scripts/port_forward_live_check.py --run    # performs it
 | `remove_static_dns_record.py` | Deletes one static DNS record by `_id` and name, through the normal preview and confirm |
 | `partial_write_test.py` | Finds out how the console treats an update that leaves fields out |
 
-**Capture helpers** (no console): `har_extract.py` pulls the API calls out of a browser HAR capture so a new feature can be added to the spec (`uv run --with ijson scripts/har_extract.py capture.har out.json`). The other `har_*.py` files are narrower one-off views used while capturing specific features. How captures become tools: [adding an entity](docs/adding-an-entity.md).
+**Capture helpers**, in `scripts/har/` (no console): `har_extract.py` pulls the API calls out of a browser HAR capture so a new feature can be added to the spec (`uv run --with ijson scripts/har/har_extract.py capture.har out.json`). The other `har_*.py` files are narrower one-off views used while capturing specific features. How captures become tools: [adding an entity](docs/adding-an-entity.md).
 
 On Windows, set `$env:PYTHONIOENCODING = "utf-8"` first if names on your console contain non-ASCII characters.
 

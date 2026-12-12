@@ -435,7 +435,8 @@ def load_script(name):
     import importlib.util
     from pathlib import Path
 
-    path = Path(__file__).resolve().parents[1] / "scripts" / f"{name}.py"
+    # Scripts sit one level down, in a folder per kind (read, live, writes, har); names are unique across them.
+    (path,) = (Path(__file__).resolve().parents[1] / "scripts").glob(f"*/{name}.py")
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

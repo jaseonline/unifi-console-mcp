@@ -31,7 +31,7 @@ Findings from live testing on a Cloud Key Gen2 Plus running Network 11.0.81 (Oct
 * The UI posts every list on every entry, including stale ones; the tool sends `[]` for the lists that do not apply.
 * Schedule modes seen: `ALWAYS`, `EVERY_DAY`, `EVERY_WEEK`, `ONE_TIME_ONLY`, `CUSTOM`. All-day shapes for daily and one-time schedules, a network block for specific applications, and the mapping from application ids to the DPI lists are **not verified**.
 * The console generates a `simple_app_block` firewall policy for each block (`origin_id` is the block's `_id`); the tool checks for it after applying.
-* **Verified live** with `scripts/app_block_live_check.py` (dry run and `--run`, all checks passed): create, schedule change, rename, category switch, several changes in one request, rollback replay, and restoring the original set exactly. The items above marked not verified are still open.
+* **Verified live** with `scripts/live/app_block_live_check.py` (dry run and `--run`, all checks passed): create, schedule change, rename, category switch, several changes in one request, rollback replay, and restoring the original set exactly. The items above marked not verified are still open.
 
 ## Devices
 
@@ -41,7 +41,7 @@ Findings from live testing on a Cloud Key Gen2 Plus running Network 11.0.81 (Oct
 * Firmware updates cannot run while scheduled upgrades are on, so they are not offered.
 * Captured from the UI, not run by this server: a custom firmware update or a Revert is `POST cmd/devmgr` with `cmd: "upgrade-external"`, the device MAC and the image `url`. Revert takes the URL from `fw-revert-options` (`previous_firmware_url`). The console answers `rc: ok` with empty `data` as soon as the upgrade starts.
 * **Reverting the Network application is not app-only.** Reverting Network 11.0.97 to 11.0.81 in UniFi OS restores the backup taken with the earlier version (here 3 November), so every configuration change made since that backup is lost. Device firmware Revert has not been tested and may behave differently.
-* **Verified live** with `scripts/device_live_check.py` on a small switch with two clients: locate on and off, rename and back (a partial `PUT` carrying only the name), LED override off and back, disable then enable (the device reconnected), and a hard restart (seen leaving and returning). Remove and adopt have also been run live (as two separate runs on the same switch) and passed. Removing a device drops its saved settings, so the script snapshots them first and restores the name, LED, SNMP and STP priority after adopt. A re-adopted switch comes back on a **dynamic** management address, not its previous static one; the script lists that, and the per-port settings, as not restored.
+* **Verified live** with `scripts/live/device_live_check.py` on a small switch with two clients: locate on and off, rename and back (a partial `PUT` carrying only the name), LED override off and back, disable then enable (the device reconnected), and a hard restart (seen leaving and returning). Remove and adopt have also been run live (as two separate runs on the same switch) and passed. Removing a device drops its saved settings, so the script snapshots them first and restores the name, LED, SNMP and STP priority after adopt. A re-adopted switch comes back on a **dynamic** management address, not its previous static one; the script lists that, and the per-port settings, as not restored.
 
 ## Traffic objects and QoS
 

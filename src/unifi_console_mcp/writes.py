@@ -743,7 +743,7 @@ class WriteEngine:
             elif guard_result.get("restore_error"):
                 result["attention"] = (
                     "The safety probe failed after the change AND the automatic restore failed. Restore the previous values by hand now: "
-                    "run scripts/doh_restore.py --run on the machine that runs this server, or use the UniFi UI. "
+                    "run scripts/writes/doh_restore.py --run on the machine that runs this server, or use the UniFi UI. "
                     f"Restore error: {guard_result['restore_error']}"
                 )
         if mismatches:

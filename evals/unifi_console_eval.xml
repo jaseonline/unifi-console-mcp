@@ -3,7 +3,7 @@
     Ten read-only questions for the unifi-console-mcp tools, originally answered from the author's own console; replace each answer with the value from yours
     (Network 11.0.81). Answers depend on configuration, not on traffic, so they stay valid until the network is
     changed (a device renamed, a port re-assigned, a policy added). Re-verify after any such change with
-    scripts/live_check.py. Each question needs several calls; none needs a write.
+    scripts/read/live_check.py. Each question needs several calls; none needs a write.
   -->
   <qa_pair>
     <question>The site has power supervisors that power-cycle a PoE port when a device goes silent. Taking the supervisor that protects the access point named "AP-AC-Mesh", on which port number of the switch that powers it is that access point connected? Answer with the number only.</question>

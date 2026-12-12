@@ -7773,7 +7773,7 @@ paths:
         '502': {$ref: '#/components/responses/CloudBadGateway'}
 
   # ---------------------------------------------------------------------------------------------
-  # Added 2026-10-17 from live probes of Network 11.0.81 (scripts/probe_endpoints.py) plus the
+  # Added 2026-10-17 from live probes of Network 11.0.81 (scripts/read/probe_endpoints.py) plus the
   # endpoint list used by the upstream sirkirby/unifi-network-mcp client. Shapes marked "not yet
   # captured" came back empty on this site; the fields are the upstream client's, unverified here.
   # ---------------------------------------------------------------------------------------------

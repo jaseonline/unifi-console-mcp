@@ -4,6 +4,8 @@ All notable changes to this project. Versions follow `__version__` in `src/unifi
 
 ## Unreleased
 
+- `scripts/` is split by what a script can do: `read/` (read-only checks and probes), `live/` (the `*_live_check.py` write checks), `writes/` (backups, recovery and one-off writes) and `har/` (capture helpers). Run them from the repository root as before, with the new path, for example `uv run scripts/live/port_forward_live_check.py`. The tests for scripts moved to `tests/scripts/`.
+
 ## 0.4.0
 
 - The device health guard used by the network, switch port and AP radio tools no longer restores a change because a device is still provisioning when its window ends. A gateway re-provisions for about 30 seconds after a network edit, as long as the default window, so every network edit was being put back. A device in state 5 is now waited for, up to `UNIFI_CONSOLE_PROVISION_WAIT` seconds (default 120); a device that is really down still fails at the window.
