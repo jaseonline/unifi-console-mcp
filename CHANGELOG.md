@@ -5,6 +5,7 @@ All notable changes to this project. Versions follow `__version__` in `src/unifi
 ## Unreleased
 
 - `scripts/` is split by what a script can do: `read/` (read-only checks and probes), `live/` (the `*_live_check.py` write checks), `writes/` (backups, recovery and one-off writes) and `har/` (capture helpers). Run them from the repository root as before, with the new path, for example `uv run scripts/live/port_forward_live_check.py`. The tests for scripts moved to `tests/scripts/`.
+- MCPB manifest: the pinned certificate fingerprint field says colons are optional (the server strips them), and the manifest names its JSON schema. The text lives in `mcpb/gen_manifest.py`.
 
 ## 0.4.0
 

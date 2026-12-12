@@ -101,7 +101,7 @@ USER_CONFIG = {
         "type": "string",
         "title": "Pinned certificate fingerprint (SHA-256)",
         "required": False,
-        "description": "Optional. SHA-256 fingerprint of the console's certificate. When set, only that certificate is accepted, which is the safe way to use a self-signed console.",
+        "description": "Optional. The console certificate's SHA-256 fingerprint, with or without colons. When set, only that certificate is accepted, which is the safe way to use a self-signed console.",
     },
     "read_only": {
         "type": "string",
@@ -175,6 +175,7 @@ async def live_tools() -> list[dict[str, str]]:
 def build(version: str, tools: list[dict[str, str]]) -> dict:
     env = {ENV[k]: f"${{user_config.{k}}}" for k in USER_CONFIG}
     return {
+        "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/refs/heads/main/schemas/mcpb-manifest-v0.4.schema.json",
         "manifest_version": "0.4",
         "name": "unifi-console-mcp",
         "display_name": "UniFi Console",
