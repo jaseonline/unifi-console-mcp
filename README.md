@@ -4,7 +4,7 @@
 <!-- markdownlint-restore -->
 
 [![CI](https://img.shields.io/github/actions/workflow/status/jaseonline/unifi-console-mcp/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/jaseonline/unifi-console-mcp/actions/workflows/ci.yml)
-![Version 0.4.0](https://img.shields.io/badge/version-0.4.0-blue?style=flat-square)
+![Version 0.4.1](https://img.shields.io/badge/version-0.4.1-blue?style=flat-square)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white)
 ![MCP SDK 2.x](https://img.shields.io/badge/MCP%20SDK-2.x-555555?style=flat-square)
 [![API reference](https://img.shields.io/badge/API%20reference-Redoc-informational?style=flat-square)](https://jaseonline.github.io/unifi-console-mcp/api/)
