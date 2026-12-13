@@ -10,6 +10,16 @@ All notable changes to this project. Versions follow `__version__` in `src/unifi
   - About 230 property descriptions, mainly in the bodies the typed tools send: networks, port profiles and port overrides, SSIDs, zone firewall policies, connection-tracking timeouts, global switch settings, static routes, QoS rules, schedules and traffic routes.
   - Ranges the tools already enforce: VLAN 1 to 4094 and DHCP lease 60 to 31,536,000 seconds. Schedule times must be `HH:MM`.
   - Meanings inferred from field names are marked as not verified.
+- OpenAPI spec, response side:
+  - Response examples for 27 read operations, taken from read-only calls to a live console and trimmed to one or two records. Every MAC, ID, address and name is replaced with a documentation placeholder. `LegacyOk` has an example too. The other flagged responses have no body, or the console had no records to show.
+  - Fields those reads returned that the schemas lacked are now described: traffic-flow filter hosts, alarm-rule execution counts and notification channels, the built-in AP group marker, and `not_reported` in client satisfaction history.
+  - `listCloudBackups` no longer says its backups come newest first: a captured reply shows them unsorted.
+  - A new test checks that every response example in the spec matches its schema. The Redocly agent-readiness score goes from 68.8 to 70.0.
+- `unifi_console_describe_operation` takes `include_response` (default `false`). When it is set, the result also has `response`: the success status, its schema with references inlined three levels deep, and the spec's example where it has one. The example uses placeholders, not live data. An agent can see which fields a read returns before it picks `fields`, and the response descriptions in the spec now reach the agent, not only the API reference. Without the option, the output is unchanged.
+- Cloud backups:
+  - New `downloadCloudBackup` downloads one backup stored in the UI cloud. Like `downloadBackup`, it is a sensitive read: it runs only through `unifi_console_call_operation` with `confirm=true`, and saves the file to the download folder. Its confirm prompt and saved-file warning say the archive is encrypted, not plain text.
+  - `deleteCloudBackups` is in the spec, marked destructive and blocked. No tool sends it, because these are the off-site copies a restore depends on.
+  - Both come from browser captures by the console owner.
 
 ## 0.4.1
 

@@ -3046,6 +3046,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"dns_verification": {"domain": "ui.com", "primary_dns_server": "1.1.1.1", "secondary_dns_server": "8.8.8.8", "setting_preference": "auto"}, "icmp_timeout": 30, "other_timeout": 600, "tcp_close_timeout": 10, "tcp_close_wait_timeout": 60, "tcp_established_timeout": 7440, "tcp_fin_wait_timeout": 120, "tcp_last_ack_timeout": 30, "tcp_syn_recv_timeout": 60, "tcp_syn_sent_timeout": 120, "tcp_time_wait_timeout": 120, "timeout_setting_preference": "auto", "udp_other_timeout": 30, "udp_stream_timeout": 180, "unbind_wan_monitors": false}
               schema: {$ref: '#/components/schemas/FirewallStateTimeouts'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -3280,6 +3281,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: [1797032878719, 1797032878749, 1797032878777]
               schema: {type: array, items: {type: integer}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -3347,6 +3349,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"previous_firmware_url": "https://fw-download.ubnt.com/data/unifi-firmware/U7PG2-6.7.35-6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e.bin", "previous_firmware_version": "6.7.35+15586"}
               schema:
                 type: object
                 properties:
@@ -3368,6 +3371,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"macs": ["00:00:5e:00:53:01", "00:00:5e:00:53:02"]}
               schema:
                 type: object
                 properties:
@@ -4386,6 +4390,7 @@ paths:
           description: One page of flows
           content:
             application/json:
+              example: {"data": [{"action": "blocked", "count": 1, "destination": {"domains": [], "id": "2001:db8:0:1::431", "ip": "2001:db8:0:1::431", "port": 6884, "zone_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "zone_name": "Internal"}, "direction": "incoming", "id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4f", "in": {"network_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d50", "network_name": "Internet 1"}, "next_ai": [], "out": {"network_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d51", "network_name": "Default"}, "policies": [{"id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "internal_type": "PREDEFINED_FIREWALL_RULE", "name": "Block All Traffic", "type": "FIREWALL"}], "protocol": "UDP", "risk": "low", "service": "OTHER", "source": {"id": "2001:db8:ffff::1", "ip": "2001:db8:ffff::1", "port": 22223, "zone_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4f", "zone_name": "External"}, "time": 1797117316691, "traffic_data": {"bytes_rx": 146, "packets_rx": 1}}], "has_next": true, "or_more": false, "page_number": 0, "total_element_count": 9515, "total_page_count": 191}
               schema: {$ref: '#/components/schemas/TrafficFlowPage'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -4407,6 +4412,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"applications": [], "destination": {"hosts": [{"device_model": "UXG", "device_name": "Gateway", "id": "00:00:5e:00:53:01", "mac": "00:00:5e:00:53:01"}, {"domains": ["connectivity.example.com"], "id": "203.0.113.10_connectivity.example.com", "ip": "203.0.113.10"}]}, "source": {"hosts": [{"client_name": "Example phone", "client_oui": "Apple, Inc.", "host_name": "Example-phone", "id": "00:00:5e:00:53:02", "mac": "00:00:5e:00:53:02"}]}, "policies": [{"id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "internal_type": "FIREWALL_POLICY", "name": "Allow mDNS relay", "type": "FIREWALL"}]}
               schema: {$ref: '#/components/schemas/TrafficFlowFilterData'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -4457,6 +4463,7 @@ paths:
           description: One entry per interval
           content:
             application/json:
+              example: [{"interval_seconds": 300, "rx_byte-r": 245401, "timestamp": 1797113700000, "top_app": {"application": 112, "category": 4, "rx_byte-r": 220960, "total_bytes": 67081344, "tx_byte-r": 2643}, "total_bytes": 79375775, "tx_byte-r": 19184}]
               schema: {type: array, items: {$ref: '#/components/schemas/AppTrafficRateInterval'}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -4510,6 +4517,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"dashboard_meta": {"end_timestamp": 1797117320782, "layout": "gateway", "start_timestamp": 1797033600000, "widgets": ["traffic_identification", "wifi_technology", "most_active_clients", "most_active_aps", "wan_activity", "internet"]}, "radio_activity": {"access_points": [{"mac": "00:00:5e:00:53:01", "model": "U7PG2", "name": "Example AP"}], "activity_by_radio": {"ng": {"history": [{"avg_interf_cu_pct": 0.0, "avg_self_cu_pct": 37.76, "avg_total_cu_pct": 44.39, "mcast_bcast_rx_packets": 273, "mcast_bcast_rx_pct": 11.37, "mcast_bcast_total_pct": 49.28, "mcast_bcast_tx_packets": 4517, "mcast_bcast_tx_pct": 61.7, "timestamp": 1797030000000}]}}}}
               schema: {$ref: '#/components/schemas/Dashboard'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -4822,9 +4830,10 @@ paths:
             schema: {$ref: '#/components/schemas/SystemLogQuery'}
       responses:
         '200':
-          description: Filter values (shape not yet captured)
+          description: Filter values found in the log (admins, clients and devices), each with its event count
           content:
             application/json:
+              example: {"adminFilters": [{"count": 2177, "id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "name": "Example Admin"}], "clientFilters": [{"count": 179, "fingerprint": {"computed_dev_id": 4623, "computed_engine": 0, "confidence": 100, "dev_cat": 44, "dev_family": 9, "dev_id": 4623, "dev_id_override": 4623, "dev_vendor": 320, "has_override": true, "os_name": 24}, "mac": "00:00:5e:00:53:01", "name": "Example phone"}], "deviceFilters": [{"count": 734, "mac": "00:00:5e:00:53:02", "model": "U7PG2", "name": "AP-AC-Pro"}]}
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -4877,6 +4886,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: [{"id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "title": "Port Anomalies", "trigger_categories": [{"id": "network:monitoring", "title": "Monitoring", "image": {"type": "uic", "value": "OverviewIcon"}, "triggers": [{"id": "network:port_anomaly", "title": "Port Anomalies", "attributes": {"type": null, "without_scope": true}, "required_scope_types": ["site_id", "ui_device_id"]}]}], "action_categories": [{"id": "network:notify", "title": "Notify", "image": {"type": "uic", "value": "NotificationIcon"}, "actions": [{"id": "network:notify", "title": "Notify", "data": {"default_channels": ["push"], "receivers": ["ALL_ITEMS"]}}]}], "scope": {"mode": "include", "data": {"site_id": "ALL_ITEMS", "ui_device_id": ["ALL_ITEMS"]}}, "stats": {"executions_24h": 0, "executions_24h_by_status": {"succeeded": 0, "partial": 0, "failed": 0}}, "notification_preferences": {"push": true, "email": false}, "author": {"id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4f", "name": "Example Admin"}, "created_at": "2026-12-11T00:52:02Z"}]
               schema: {type: array, items: {$ref: '#/components/schemas/AlarmRule'}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -4893,6 +4903,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"report_start": "2026-12-11T23:15:20.780059531Z", "report_middle": "2026-12-12T11:15:20.780059531Z", "entries": [{"kind": "trigger", "offset": 337, "length": 1}, {"kind": "trigger", "offset": 769, "length": 1}]}
               schema:
                 type: object
                 properties:
@@ -4930,6 +4941,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"mode": "custom", "events": {"consoleOverloadDetected": {"emailEnabled": true, "pushEnabled": true, "visible": true}, "driveFailed": {"emailEnabled": false, "pushEnabled": true, "visible": true}, "consoleUpdateAvailable": {"emailEnabled": false, "pushEnabled": true, "visible": true}, "adminAdded": {"emailEnabled": false, "pushEnabled": false, "visible": true}}}
               schema:
                 type: object
                 properties:
@@ -5429,6 +5441,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"default_security_posture": "ALLOW_ALL", "flood_unknown_multicast_for_network_ids": ["6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"], "igmp_fastleave_for_network_ids": [], "igmp_querier_switches": [], "igmp_snooping_for": "some", "igmp_snooping_for_network_ids": ["6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"], "ipv6_pd_interfaces": [{"wan_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4f", "wan_networkgroup": "WAN"}], "mdns_enabled_for": "some", "mdns_enabled_for_network_ids": ["6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"]}
               schema:
                 type: object
                 properties:
@@ -5495,6 +5508,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: [{"configuration": {"_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "name": "Guest", "enabled": true, "purpose": "corporate", "networkgroup": "LAN", "vlan_enabled": true, "vlan": 11, "ip_subnet": "192.0.2.1/24", "dhcpd_enabled": true, "dhcpd_start": "192.0.2.100", "dhcpd_stop": "192.0.2.254", "dhcpd_leasetime": 86400, "network_isolation_enabled": true, "internet_access_enabled": true, "ipv6_interface_type": "pd", "firewall_zone_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4f", "setting_preference": "manual"}, "details": {"gateway_interface_name": "br11", "gateway_mac": "00:00:5e:00:53:03"}, "statistics": {"dhcp_active_leases": 2, "dhcp_excluded_ips_count": 0, "dhcp_max_leases": 155}}]
               schema: {type: array, items: {$ref: '#/components/schemas/EnrichedConfiguration'}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -5553,6 +5567,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: [{"configuration": {"_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "name": "Example Guest", "enabled": true, "security": "open", "is_guest": true, "l2_isolation": true, "hide_ssid": false, "wlan_band": "both", "wlan_bands": ["2g", "5g"], "networkconf_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4f", "usergroup_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d50", "ap_group_ids": ["6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d51"], "ap_group_mode": "all", "pmf_mode": "disabled", "setting_preference": "manual"}, "details": {}, "statistics": {"current_access_point_count": 2, "current_client_count": 2, "current_satisfaction": 99, "peak_client_count": 3}}]
               schema: {type: array, items: {$ref: '#/components/schemas/EnrichedConfiguration'}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -5570,6 +5585,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: [{"configuration": {"_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "attr_hidden_id": "WAN", "attr_no_delete": true, "name": "Internet 1", "purpose": "wan", "wan_networkgroup": "WAN", "wan_type": "dhcp", "wan_type_v6": "dhcpv6", "wan_dhcpv6_pd_size": 56, "wan_failover_priority": 1, "wan_load_balance_type": "weighted", "wan_load_balance_weight": 99, "wan_provider_capabilities": {"download_kilobits_per_second": 1000000, "upload_kilobits_per_second": 1000000}, "wan_vlan_enabled": false, "setting_preference": "manual"}, "details": {"service_provider": {"asn": 64496, "city": "Example City", "name": "Example ISP"}}, "statistics": {"peak_usage": {"download_percentage": 7.06, "max_rx_bytes-r": 31948847, "max_tx_bytes-r": 20618069, "upload_percentage": 3.52}, "uptime_percentage": 100.0}}]
               schema: {type: array, items: {$ref: '#/components/schemas/EnrichedConfiguration'}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -5664,6 +5680,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: [{"_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "attr_hidden_id": "default", "attr_no_delete": true, "device_macs": ["00:00:5e:00:53:01", "00:00:5e:00:53:02"], "for_wlanconf": false, "name": "All APs"}]
               schema:
                 type: array
                 items:
@@ -5674,6 +5691,7 @@ paths:
                     device_macs: {type: array, items: {$ref: '#/components/schemas/MacAddress'}}
                     for_wlanconf: {type: boolean}
                     attr_no_delete: {type: boolean}
+                    attr_hidden_id: {type: string, description: '`default` on the built-in group of all APs'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
   /proxy/network/api/s/{site}/rest/portconf:
@@ -6411,6 +6429,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"safe_mode": false}
               schema:
                 type: object
                 properties:
@@ -6538,6 +6557,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"show_hotspot_manager": true}
               schema:
                 type: object
                 properties:
@@ -6802,8 +6822,10 @@ paths:
       operationId: listCloudBackups
       summary: Cloud (off-console) backups for this console
       description: |
-        Backups stored in the UI cloud, newest first. Pair with `listConsoleBackups` to confirm an off-site copy exists.
-        `fileKey` identifies the cloud object; treat it as sensitive.
+        Backups stored in the UI cloud, one entry per console. The backups are not sorted: order them by `time`.
+        Pair with `listConsoleBackups` to confirm an off-site copy exists. `fileKey` identifies the cloud object
+        (in every capture it equals `filename`); treat it as sensitive. Returned 403 to a Network-only account; the
+        console owner can read it.
       tags: [Backup]
       x-unifi-api: unifi_os
       security: [{ControllerSession: []}]
@@ -6819,19 +6841,93 @@ paths:
                 items:
                   type: object
                   properties:
-                    deviceId: {type: string}
-                    hardwareId: {type: string}
-                    name: {type: string}
+                    deviceId: {type: string, description: 'Cloud device ID of the console: its MAC (upper case, no separators) and further hex, then `:` and an epoch-seconds suffix'}
+                    hardwareId: {type: string, format: uuid}
+                    name: {type: string, description: 'Console name'}
                     backups:
                       type: array
                       items:
                         type: object
                         properties:
-                          filename: {type: string}
+                          filename: {type: string, description: '`unifi_os_backup_<created_at>_<metadata.id>_v2.tar.crypted`'}
                           fileKey: {type: string}
-                          size: {type: integer}
-                          time: {type: integer, minimum: 0, description: 'Unix epoch milliseconds'}
+                          size: {type: integer, minimum: 0, description: 'Bytes'}
+                          time: {type: integer, minimum: 0, description: 'Unix epoch milliseconds when the cloud stored it, a few seconds after `metadata.created_at`'}
                           metadata: {type: object, additionalProperties: true, description: 'As `ConsoleBackup.metadata`, plus `encryption-version`'}
+              example: [{"deviceId": "00005E0053010000000000000000000000000000000000000000000000000000:1700000000", "hardwareId": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4f", "name": "Cloud Key Gen2 Plus", "backups": [{"filename": "unifi_os_backup_1797104497058_6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e_v2.tar.crypted", "fileKey": "unifi_os_backup_1797104497058_6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e_v2.tar.crypted", "size": 1149004, "time": 1797104507000, "metadata": {"controllers": {"network": {"size": 560, "version": "11.1.61-38169-1", "success": true}}, "services": {"users": {"size": 608, "version": "1.15.6+32", "success": true}}, "firmware_version": "6.1.7", "hardware_shortname": "UCKP", "id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "mac": "00005E005301", "owner_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d50", "timezone": "Europe/London", "created_at": 1797104497058, "encryption-version": "v2"}}]}]
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /api/cloud/backup/download:
+    get:
+      operationId: downloadCloudBackup
+      summary: Download a cloud (off-console) backup
+      description: |
+        Downloads one backup stored in the UI cloud. Take all three parameters from one `listCloudBackups` entry:
+        `deviceId` from the console, `filename` and `fileKey` from the backup. The archive is encrypted, but treat it
+        as sensitive: store it in a password manager or encrypted storage only. Seen from browser captures; the reply took about
+        2 s for a 0.9 MB backup.
+        The browser sends `X-CSRF-Token` on this GET as on every request. This server sends it only on writes,
+        which works for the other session downloads; whether this one needs it is not verified.
+      tags: [Backup]
+      x-unifi-api: unifi_os
+      security: [{ControllerSession: []}]
+      parameters:
+        - name: deviceId
+          in: query
+          required: true
+          description: '`deviceId` of the console entry in `listCloudBackups`'
+          schema: {type: string}
+        - name: filename
+          in: query
+          required: true
+          description: '`filename` of the backup in `listCloudBackups`'
+          schema: {type: string, examples: [unifi_os_backup_1797104497058_6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e_v2.tar.crypted]}
+        - name: fileKey
+          in: query
+          required: true
+          description: '`fileKey` of the backup in `listCloudBackups` (equal to `filename` in every capture)'
+          schema: {type: string, examples: [unifi_os_backup_1797104497058_6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e_v2.tar.crypted]}
+      responses:
+        '200':
+          description: Backup archive
+          headers:
+            Filename:
+              description: 'Archive file name (sent instead of `Content-Disposition`): the backup''s `filename` with `.tar.crypted` replaced by `.unifi`'
+              schema: {type: string, examples: [unifi_os_backup_1797104497058_6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e_v2.unifi]}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/LegacyUnauthorized'}
+        '500': {$ref: '#/components/responses/LegacyServerError'}
+  /api/cloud/backup/delete:
+    post:
+      operationId: deleteCloudBackups
+      summary: Delete cloud (off-console) backups
+      description: |
+        Permanently deletes the listed backups from the UI cloud. These are the off-site copies a console restore
+        depends on. Not exposed by this server: the generic tools refuse it and no typed tool wraps it.
+        Accepts several keys in one call and returns 204 with no body (seen from browser captures).
+      tags: [Backup]
+      x-unifi-api: unifi_os
+      x-destructive: true
+      security: [{ControllerSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fileKeys]
+              additionalProperties: false
+              properties:
+                fileKeys:
+                  type: array
+                  minItems: 1
+                  description: '`fileKey` values from `listCloudBackups`'
+                  items: {type: string}
+            example: {"fileKeys": ["unifi_os_backup_1797104497058_6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e_v2.tar.crypted", "unifi_os_backup_1796499192046_6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4f_v2.tar.crypted"]}
+      responses:
+        '204': {description: Deleted}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
 
@@ -8708,6 +8804,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: [{"category_group": "bots_and_threats_intelligence", "sensitivity": "MEDIUM", "value": "botcc"}, {"category_group": "protocol_vulnerabilities", "sensitivity": "HIGH", "value": "emerging-dns"}]
               schema:
                 type: array
                 items:
@@ -8738,6 +8835,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"all_count_by_region": {}, "allowed_count_by_region_by_risk": {}, "allowed_count_by_risk": {}, "blocked_count_by_region": {}, "blocked_count_by_risk": {"low": 658}, "top_all_count_by_client": [{"count": 18, "ai_icon": null, "client_fingerprint": {"computed_dev_id": 4623, "computed_engine": 0, "confidence": 100, "dev_cat": 44, "dev_family": 9, "dev_id": 4623, "dev_id_override": 4623, "dev_vendor": 320, "has_override": true, "os_name": 24}, "client_mac": "00:00:5e:00:53:01", "client_name": "Example phone", "icon_filename": null, "icon_resolutions": null}], "top_all_count_by_destination": [{"count": 12, "destination": "connectivity.example.com", "mostFrequentRegion": null}], "top_all_traffic_by_application": [{"application_id": 112, "bytes": 649576214, "category_id": 4}], "top_blocked_count_by_client": [{"count": 18, "ai_icon": null, "client_fingerprint": {"computed_dev_id": 4623, "computed_engine": 0, "confidence": 100, "dev_cat": 44, "dev_family": 9, "dev_id": 4623, "dev_id_override": 4623, "dev_vendor": 320, "has_override": true, "os_name": 24}, "client_mac": "00:00:5e:00:53:01", "client_name": "Example phone", "icon_filename": null, "icon_resolutions": null}], "top_blocked_count_by_policy": [{"count": 444, "policy_id": "6b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "policy_name": "Block All Traffic", "policy_type": "FIREWALL"}]}
               schema:
                 type: object
                 additionalProperties: true
@@ -8825,6 +8923,7 @@ paths:
           description: Counts
           content:
             application/json:
+              example: {"categories": [{"count": 5, "name": "UNIFI_ETHERNET_PORTS"}, {"count": 7, "name": "INTERNET_AND_WAN"}, {"count": 312, "name": "AUDIT"}, {"count": 798, "name": "CLIENT_DEVICES"}], "events": [{"count": 5, "name": "ISP_HIGH_LATENCY"}, {"count": 157, "name": "ADMIN_ACCESS"}, {"count": 208, "name": "CLIENT_CONNECTED_WIRELESS"}, {"count": 5, "name": "NETWORK_LOOP_DETECTED_BY_STP"}], "type": [{"count": 312, "name": "AUDIT"}, {"count": 829, "name": "GENERAL"}]}
               schema:
                 type: object
                 properties:
@@ -9163,6 +9262,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"historical_scores": [{"not_reported": true, "timestamp": 1797032700000}, {"satisfaction": 96, "timestamp": 1797033000000}, {"satisfaction": 100, "timestamp": 1797033300000}]}
               schema: {$ref: '#/components/schemas/ClientSatisfactionHistory'}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -9259,6 +9359,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"devices": []}
               schema: {type: object, properties: {devices: {type: array, items: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -9323,6 +9424,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: ["FAMILY", "ADVERTISEMENT"]
               schema: {type: array, items: {type: string}, examples: [[FAMILY, ADVERTISEMENT, ADULT, ALCOHOL]]}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -9615,6 +9717,7 @@ paths:
           description: OK
           content:
             application/json:
+              example: {"6ghz_band_supported": false, "owe_supported": true, "wpa3_supported": true}
               schema: {type: object, properties: {'6ghz_band_supported': {type: boolean}, owe_supported: {type: boolean}, wpa3_supported: {type: boolean}}}
         '401': {$ref: '#/components/responses/LegacyUnauthorized'}
         '500': {$ref: '#/components/responses/LegacyServerError'}
@@ -9975,6 +10078,7 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/LegacyEnvelope'}
+          example: {meta: {rc: ok}, data: []}
     LegacyBadRequest:
       description: Request rejected (`meta.rc` = `error`)
       content:
@@ -14706,7 +14810,21 @@ components:
     TrafficFlowEndpointValues:
       type: object
       properties:
-        hosts: {type: array, items: {type: object, properties: {id: {type: string}, ip: {type: string}, mac: {type: string}}}}
+        hosts:
+          type: array
+          description: 'Hosts seen in the window. A client carries `client_name`/`client_oui`/`host_name`, a UniFi device `device_model`/`device_name`, and an external host the `domains` it resolved from.'
+          items:
+            type: object
+            properties:
+              id: {type: string, description: 'MAC for a client or device; IP, or `<ip>_<domain>`, for other hosts'}
+              ip: {type: string}
+              mac: {type: string}
+              client_name: {type: string}
+              client_oui: {type: string, description: 'Vendor of the MAC prefix'}
+              host_name: {type: string, description: 'Hostname the client reported over DHCP'}
+              device_model: {type: string, description: 'UniFi model code, for example `UXG`'}
+              device_name: {type: string}
+              domains: {type: array, items: {type: string}}
         ips: {type: array, items: {type: string}}
         macs: {type: array, items: {type: string}}
         ports: {type: array, items: {type: integer}}
@@ -15284,7 +15402,22 @@ components:
           properties:
             mode: {type: string}
             data: {type: object, additionalProperties: true}
-        stats: {type: object, properties: {executions_24h: {type: integer}}}
+        stats:
+          type: object
+          properties:
+            executions_24h: {type: integer, minimum: 0, description: 'Times the rule ran in the last 24 hours'}
+            executions_24h_by_status:
+              type: object
+              properties:
+                succeeded: {type: integer, minimum: 0}
+                partial: {type: integer, minimum: 0}
+                failed: {type: integer, minimum: 0}
+        notification_preferences:
+          type: object
+          description: Channels the rule notifies on.
+          properties:
+            push: {type: boolean}
+            email: {type: boolean}
         author: {type: object, properties: {id: {type: string}, name: {type: string}}}
         created_at: {type: string, format: date-time}
     FirewallPolicyUi:
@@ -15544,7 +15677,8 @@ components:
           items:
             type: object
             properties:
-              satisfaction: {type: integer, minimum: 0, maximum: 100}
+              satisfaction: {type: integer, minimum: 0, maximum: 100, description: 'Absent when `not_reported` is true'}
+              not_reported: {type: boolean, description: 'True when the interval has no score for the client'}
               timestamp: {type: integer, minimum: 0, description: 'Epoch ms'}
       example:
         historical_scores:

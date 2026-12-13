@@ -15,6 +15,7 @@ from mcp.server.mcpserver import MCPServer
 from pydantic import BaseModel, ConfigDict, Field
 
 from .api import Api, error_text
+from .redact import redact
 
 
 class ListOperationsInput(BaseModel):
@@ -43,6 +44,11 @@ class DescribeOperationInput(BaseModel):
         ...,
         min_length=1,
         description="operationId from unifi_console_list_operations, e.g. 'listFirewallPoliciesWithHits'.",
+    )
+    include_response: bool = Field(
+        default=False,
+        description="Also return the success response: status, schema and the spec's example where it has one. "
+        "Use it to learn which fields a read returns before choosing 'fields'.",
     )
 
 
@@ -162,41 +168,46 @@ def register(mcp: MCPServer, api: Api) -> None:
         Does not call the console. Returns JSON with "parameters" (name, in, required, description),
         "body_schema" (resolved JSON schema or null), "access" and "description". Descriptions often record
         quirks such as 'Read-only despite POST' or which fields hold secrets, so read them before calling.
+        With include_response=true it also returns "response": the success status, its resolved schema (null
+        when there is no JSON body) and an example (null when the spec has none; placeholders, not live data).
         """
         try:
             op = api.registry.get(params.operation_id)
         except KeyError as exc:
             return json.dumps({"ok": False, "error": str(exc.args[0])})
-        return json.dumps(
-            {
-                "ok": True,
-                "operation_id": op.operation_id,
-                "method": op.method,
-                "path": op.path,
-                "tag": op.tag,
-                "tags": list(op.tags),
-                "api": op.api,
-                "summary": op.summary,
-                "access": op.access,
-                "x_destructive": op.destructive,
-                "auth": op.auth,
-                "parameters": [
-                    {
-                        "name": p.name,
-                        "in": p.location,
-                        "required": p.required,
-                        "description": p.description,
-                        "schema": p.schema,
-                    }
-                    for p in op.params
-                ],
-                "body_required": op.body_required,
-                "body_schema": op.body_schema,
-                "description": op.description,
-            },
-            separators=(",", ":"),
-            default=str,
-        )
+        out: dict[str, Any] = {
+            "ok": True,
+            "operation_id": op.operation_id,
+            "method": op.method,
+            "path": op.path,
+            "tag": op.tag,
+            "tags": list(op.tags),
+            "api": op.api,
+            "summary": op.summary,
+            "access": op.access,
+            "x_destructive": op.destructive,
+            "auth": op.auth,
+            "parameters": [
+                {
+                    "name": p.name,
+                    "in": p.location,
+                    "required": p.required,
+                    "description": p.description,
+                    "schema": p.schema,
+                }
+                for p in op.params
+            ],
+            "body_required": op.body_required,
+            "body_schema": op.body_schema,
+            "description": op.description,
+        }
+        if params.include_response:
+            out["response"] = {
+                "status": op.response_status,
+                "schema": op.response_schema,
+                "example": redact(op.response_example),
+            }
+        return json.dumps(out, separators=(",", ":"), default=str)
 
     @mcp.tool(
         name="unifi_console_read_operation",

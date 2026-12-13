@@ -38,8 +38,14 @@ class Api:
             return
         if access == "sensitive_read":
             if not confirm:
+                # Cloud backups arrive encrypted; the console's own backups and support files do not.
+                contents = (
+                    "an encrypted backup of the console's configuration and credentials"
+                    if op.operation_id == "downloadCloudBackup"
+                    else "a file that contains credentials and configuration in plain text"
+                )
                 raise UniFiError(
-                    f"{op.operation_id} downloads a file that contains credentials and configuration in plain text. "
+                    f"{op.operation_id} downloads {contents}. "
                     "Call again with confirm=true to save it to the local download folder (the content is never "
                     "returned to the conversation)."
                 )
@@ -179,7 +185,11 @@ class Api:
                 "bytes": d.size,
                 "sha256": d.sha256,
                 "content_type": d.content_type,
-                "warning": "Contains secrets in plain text. Store in a password manager or encrypted storage; do not share.",
+                "warning": (
+                    "Encrypted backup of configuration and credentials. Store in a password manager or encrypted storage; do not share."
+                    if result.operation_id == "downloadCloudBackup"
+                    else "Contains secrets in plain text. Store in a password manager or encrypted storage; do not share."
+                ),
             }
             envelope.update(extra or {})
             return json.dumps(envelope, separators=(",", ":"))

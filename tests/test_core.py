@@ -283,6 +283,34 @@ async def test_download_saves_to_disk_and_requires_confirm(settings, console, re
     assert "BACKUPBYTES" not in text and "unifi_os_backup_1_abc.unifi" in text
 
 
+async def test_cloud_backup_download_needs_confirm_and_delete_is_refused(settings, console, registry):
+    api = make_api(settings, console, registry)
+    key = "unifi_os_backup_1_abc_v2.tar.crypted"
+    query = {"deviceId": "DEV:1", "filename": key, "fileKey": key}
+    with pytest.raises(UniFiError, match="confirm=true") as refused:
+        await api.run("downloadCloudBackup", query=query)
+    assert "encrypted" in str(refused.value) and "plain text" not in str(refused.value)
+    console.routes[("GET", "/api/cloud/backup/download")] = lambda r: httpx.Response(
+        200,
+        content=b"CLOUDBYTES",
+        headers={
+            "filename": "unifi_os_backup_1_abc_v2.unifi",
+            "content-type": "application/octet-stream",
+        },
+    )
+    res = await api.run("downloadCloudBackup", query=query, confirm=True)
+    assert res.download.path.read_bytes() == b"CLOUDBYTES"
+    assert res.download.path.name.endswith("unifi_os_backup_1_abc_v2.unifi")
+    warning = json.loads(api.render(res))["saved_file"]["warning"]
+    assert warning.startswith("Encrypted backup") and "plain text" not in warning
+    assert console.requests[-1].url.params["fileKey"] == key
+    # Deleting off-site backups is documented in the spec but never sent, with or without confirm.
+    before = len(console.requests)
+    with pytest.raises(UniFiError, match="x-destructive"):
+        await api.run("deleteCloudBackups", body={"fileKeys": [key]}, confirm=True)
+    assert len(console.requests) == before
+
+
 async def test_403_message_points_at_permissions(settings, console, registry):
     api = make_api(settings, console, registry)
     console.routes[("GET", "/proxy/users/api/v2/keys")] = lambda r: httpx.Response(403, json={})

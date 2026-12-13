@@ -132,9 +132,45 @@ async def test_list_and_describe_do_not_touch_the_console(open_session):
         assert {"querySystemLogAll", "querySystemLog"} <= ids
         desc = await call(client, "unifi_console_describe_operation", {"params": {"operation_id": "querySystemLogAll"}})
         assert desc["access"] == "read" and desc["body_schema"]
+        assert "response" not in desc, "the response is opt-in to keep describe output small"
         bad = await call(client, "unifi_console_describe_operation", {"params": {"operation_id": "zzzz"}})
         assert bad["ok"] is False and "unifi_console_list_operations" in bad["error"]
         assert not console.requests
+
+
+async def test_describe_can_include_the_success_response(open_session):
+    async with open_session() as (client, console, _):
+
+        async def response(op_id):
+            out = await call(
+                client,
+                "unifi_console_describe_operation",
+                {"params": {"operation_id": op_id, "include_response": True}},
+            )
+            return out["response"]
+
+        # Schema with an example taken from the referenced component schema.
+        sat = await response("getClient24hrSatisfaction")
+        assert sat["status"] == "200"
+        assert "historical_scores" in sat["schema"]["properties"]
+        assert sat["example"]["historical_scores"]
+        # Schema without an example; nested refs are inlined and examples are left out of the schema.
+        log = await response("querySystemLogAll")
+        assert log["schema"]["properties"]["data"]["type"] == "array" and log["example"] is None
+        assert '"example":' not in json.dumps(log["schema"]) and '"examples":' not in json.dumps(log["schema"])
+        # No JSON body.
+        empty = await response("createConsoleBackup")
+        assert empty == {"status": "204", "schema": None, "example": None}
+        assert not console.requests
+
+
+def test_every_success_response_schema_resolves():
+    from unifi_console_mcp.registry import Registry
+
+    ops = Registry().all()
+    assert all(o.response_status for o in ops), [o.operation_id for o in ops if not o.response_status]
+    # Bounded like body_schema, so the largest stays well inside a tool result.
+    assert max(len(json.dumps(o.response_schema)) for o in ops) < 20_000
 
 
 async def test_system_log_fills_templates_and_builds_body(open_session):

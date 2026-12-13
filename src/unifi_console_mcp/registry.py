@@ -51,7 +51,7 @@ SAFE_WRITES = frozenset(
 
 # GET operations that return a file. They are streamed to disk. The files contain secrets, so the
 # caller must pass confirm=true.
-DOWNLOADS = frozenset({"downloadBackup", "downloadSupportFile"})
+DOWNLOADS = frozenset({"downloadBackup", "downloadCloudBackup", "downloadSupportFile"})
 
 # POSTs the UI sends with no body at all (Content-Length: 0), and POSTs it sends with the literal JSON `null`.
 EMPTY_BODY_POSTS = frozenset({"createConsoleBackup"})
@@ -163,6 +163,11 @@ class Operation:
     # Every tag, first included. Only the tag filter reads it, so an operation tagged [WiFi, Devices] is listed once
     # under WiFi but still found by a Devices filter.
     tags: tuple[str, ...] = ()
+    # The first 2xx response, for describe_operation's include_response. The schema is resolved like body_schema;
+    # the example is the spec's documentation, not a captured reply. None when the spec gives no JSON body.
+    response_status: str | None = None
+    response_schema: dict[str, Any] | None = None
+    response_example: Any = None
 
     @property
     def is_download(self) -> bool:
@@ -226,6 +231,29 @@ def _resolve(spec: dict[str, Any], node: Any, depth: int = 0, max_depth: int = 4
     return node
 
 
+def _success_response(spec: dict[str, Any], responses: dict[str, Any]) -> tuple[str | None, Any, Any]:
+    """(status, resolved schema, example) of the first 2xx response. Schema and example are None without a JSON body."""
+    status = next((code for code in responses if str(code).startswith("2")), None)
+    if status is None:
+        return None, None, None
+    resp = responses[status]
+    if "$ref" in resp:
+        resp = spec["components"]["responses"][resp["$ref"].split("/")[-1]]
+    media = resp.get("content", {}).get("application/json", {})
+    raw = media.get("schema")
+    if raw is None:
+        return str(status), None, None
+    example = media.get("example")
+    if example is None and media.get("examples"):
+        example = next(iter(media["examples"].values())).get("value")
+    if example is None and "$ref" in raw:
+        target: Any = spec
+        for part in raw["$ref"].lstrip("#/").split("/"):
+            target = target[part]
+        example = target.get("example")
+    return str(status), _resolve(spec, raw, max_depth=3), example
+
+
 class Registry:
     def __init__(self, spec_path: Path | None = None) -> None:
         spec = _load_spec(spec_path)
@@ -251,6 +279,7 @@ class Registry:
                 if body:
                     raw = body.get("content", {}).get("application/json", {}).get("schema")
                     body_schema = _resolve(spec, raw, max_depth=3) if raw else None
+                response_status, response_schema, response_example = _success_response(spec, op.get("responses", {}))
                 security = op.get("security", spec.get("security", []))
                 needs_session = any("ControllerSession" in s for s in security)
                 self._ops[op_id] = Operation(
@@ -267,6 +296,9 @@ class Registry:
                     body_required=bool(body and body.get("required")),
                     destructive=bool(op.get("x-destructive")),
                     needs_session=needs_session,
+                    response_status=response_status,
+                    response_schema=response_schema,
+                    response_example=response_example,
                 )
 
     @staticmethod

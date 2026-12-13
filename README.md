@@ -40,7 +40,7 @@ The server offers 40 tools in three groups.
 | Tool | What it does |
 | --- | --- |
 | `unifi_console_list_operations` | Search the spec by words, tag or access level |
-| `unifi_console_describe_operation` | Show an operation's parameters, body and warnings |
+| `unifi_console_describe_operation` | Show an operation's parameters, body and warnings; with `include_response`, its response schema and example |
 | `unifi_console_read_operation` | Run one read. Marked read-only, so a client can allow it without asking each time |
 | `unifi_console_call_operation` | Downloads (backups, support files) and a few safe writes such as "create a backup". It refuses configuration changes |
 

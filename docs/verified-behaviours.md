@@ -18,6 +18,7 @@ Findings from live testing on a Cloud Key Gen2 Plus running Network 11.0.81 (Oct
 
 * The support-file download answers `423 Locked` while the file is being built; poll until it returns 200 (about 90 s).
 * Backup creation returns 204 and the backup appears in the list within seconds.
+* Cloud backups (from browser captures by the console owner): `listCloudBackups` returns them unsorted. `POST /api/cloud/backup/delete` with `{"fileKeys": [...]}` deletes several in one call and returns 204 with no body. The server documents the delete but never sends it. `downloadCloudBackup` takes `deviceId`, `filename` and `fileKey` from the list. It returns `application/octet-stream` and names the file in a `Filename` header, the backup's `filename` with `.tar.crypted` replaced by `.unifi`.
 
 ## Writes: general
 

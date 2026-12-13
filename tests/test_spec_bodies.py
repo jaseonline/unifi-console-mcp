@@ -76,3 +76,40 @@ def test_request_examples_match_their_schemas():
                 ]
     assert checked >= 32
     assert errors == []
+
+
+def _escape(token: str) -> str:
+    return token.replace("~", "~0").replace("/", "~1")
+
+
+def test_response_examples_match_their_schemas():
+    # Response examples come from sanitised live reads. The server never validates responses, so this is the
+    # only check that an example and its schema agree.
+    from unifi_console_mcp.registry import _load_spec
+
+    bodies = SpecBodies.get()
+    spec = _load_spec(None)
+    targets = [
+        (f"/components/responses/{_escape(name)}", resp, name)
+        for name, resp in spec.get("components", {}).get("responses", {}).items()
+    ]
+    for path, item in spec["paths"].items():
+        for method, op in item.items():
+            if not isinstance(op, dict):
+                continue
+            for code, resp in op.get("responses", {}).items():
+                if "$ref" not in resp:
+                    targets.append((f"/paths/{_escape(path)}/{method}/responses/{code}", resp, op["operationId"]))
+    checked, errors = 0, []
+    for base, resp, label in targets:
+        media = resp.get("content", {}).get("application/json", {})
+        if "schema" not in media:
+            continue
+        samples = [("example", media["example"])] if "example" in media else []
+        samples += [(name, ex["value"]) for name, ex in (media.get("examples") or {}).items() if "value" in ex]
+        for name, sample in samples:
+            checked += 1
+            validator = bodies._validator(f"{base}/content/application~1json/schema")
+            errors += [f"{label} ({name}): {e.message}" for e in validator.iter_errors(sample)]
+    assert checked >= 27
+    assert errors == []
