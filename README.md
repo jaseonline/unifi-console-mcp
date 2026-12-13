@@ -339,8 +339,6 @@ npx @modelcontextprotocol/inspector uv run --no-sync unifi-console-mcp
 | [API reference](https://jaseonline.github.io/unifi-console-mcp/api/) | Browsing every operation in the spec |
 | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | Releases, contribution rules, reporting a vulnerability |
 
-`evals/unifi_console_eval.xml` holds ten read-only questions with answers checked against a live console, for testing how well a model uses the tools.
-
 ## Licence
 
 [MIT](LICENSE)

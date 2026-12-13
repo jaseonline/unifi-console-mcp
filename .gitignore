@@ -36,6 +36,10 @@ dist/
 # Redocly score output
 redocly-score.json
 
+# `redocly build-docs` output of the private spec: it holds the home domain and SSIDs, and regenerates on every spec
+# change. Build it locally when needed; never commit it.
+redoc-static.html
+
 # openapi-format output (copies of the spec)
 src/unifi_console_mcp/formatted*.yaml
 
